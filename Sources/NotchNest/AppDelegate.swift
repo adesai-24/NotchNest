@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var gemini: GeminiUsage!
     private var updater: Updater?
     private var settingsWindow: NSWindow?
+    private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Prefs.tidyOldKeys()
@@ -173,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         notch.start()
         updater = Updater()
+        installStatusItem()
 
         // Started only for the real app, so test runs don't prompt for Location or touch the Tray.
         clipboard.start()
@@ -229,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !wanted && downloadWatcher.isRunning { downloadWatcher.stop() }
     }
 
-    func showSettings() {
+    @objc func showSettings() {
         ActivityLog.note("settings opened")
         vm?.close()
         if settingsWindow == nil {
@@ -247,6 +249,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
         settingsWindow?.orderFrontRegardless()
+    }
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let icon = NSImage(systemSymbolName: "macbook", accessibilityDescription: "NotchNest")
+        icon?.isTemplate = true
+        item.button?.image = icon
+        item.button?.toolTip = "NotchNest"
+        item.button?.setAccessibilityLabel("NotchNest")
+
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit NotchNest", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "").target = NSApp
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc private func checkForUpdates() {
+        updater?.checkForUpdates()
     }
 
     /// Agent apps have no visible menu bar, but key equivalents (⌘V, ⌘W, ⌘Q) are still
