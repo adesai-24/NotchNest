@@ -133,6 +133,7 @@ final class NotchViewModel {
     var fileDragActive = false
     var chargingFlash = false
     var headphones: HeadphonesInfo?
+    @ObservationIgnored var statusCardSize: CGSize = .zero
     var statusCardShown = false
     var timerCardShown = false
     var usageCardShown = false

@@ -162,18 +162,32 @@ final class NotchController {
         let geo = vm.geometry
         let top = geo.screenTop
         let shape = shapeRect()
+        let statusCardVisible = vm.isOpen && vm.statusCardShown
+        let cardSize = vm.statusCardSize
+        let height = statusCardVisible
+            ? min(geo.screenFrame.height, max(Self.windowSize.height, ceil(cardSize.height) + 16))
+            : Self.windowSize.height
+        if panel.frame.height != height {
+            panel.setFrame(CGRect(x: panel.frame.minX, y: top - height, width: panel.frame.width,
+                                  height: height), display: true)
+        }
 
         // Closed: only the notch itself is a hover target, so the menu bar beside it stays usable.
-        var zone = vm.isOpen
+        let zone = vm.isOpen
             ? shape.insetBy(dx: -10, dy: -14)
             : CGRect(x: geo.notchMidX - geo.notchSize.width / 2, y: top - geo.notchSize.height - 2,
                      width: geo.notchSize.width, height: geo.notchSize.height + 3)
         // A status or timer card hangs below the notch: keep it hoverable and clickable.
-        if vm.isOpen && (vm.statusCardShown || vm.timerCardShown || vm.usageCardShown) {
-            zone = zone.union(CGRect(x: shape.minX, y: shape.minY - Self.cardReach,
-                                     width: shape.width, height: Self.cardReach + 1))
-        }
         var hovering = zone.contains(mouse)
+        if statusCardVisible {
+            let right = shape.maxX - NotchViewModel.openFlare - 8
+            let card = CGRect(x: right - cardSize.width, y: top - cardSize.height,
+                              width: cardSize.width, height: cardSize.height)
+            hovering = hovering || card.insetBy(dx: -4, dy: -4).contains(mouse)
+        } else if vm.isOpen && (vm.timerCardShown || vm.usageCardShown) {
+            hovering = hovering || CGRect(x: shape.minX, y: shape.minY - Self.cardReach,
+                                     width: shape.width, height: Self.cardReach + 1).contains(mouse)
+        }
 
         trackFileDrag()
         if vm.fileDragActive {
