@@ -69,6 +69,10 @@ enum UsagePages {
         }
     }
 
+    static func openCodex() {
+        open("https://chatgpt.com/codex/settings/usage", "Codex")
+    }
+
     /// Gemini keeps no usage on this Mac, so the notch opens the app's own Usage limits screen
     /// (⌘, then the sidebar item). The web page is the fallback.
     static func openGemini() {
@@ -112,9 +116,9 @@ enum UsagePages {
     }
 }
 
-/// A small header icon that opens Claude's or Gemini's usage page in one click.
+/// A shortcut to a provider’s usage information.
 struct UsageIconButton: View {
-    enum Kind { case claude, gemini }
+    enum Kind { case claude, gemini, codex }
 
     let kind: Kind
     let claude: ClaudeBridge
@@ -133,6 +137,7 @@ struct UsageIconButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(help)
+        .accessibilityLabel(help)
     }
 
     @ViewBuilder private var icon: some View {
@@ -143,15 +148,19 @@ struct UsageIconButton: View {
             Image(systemName: "sparkles").foregroundStyle(
                 LinearGradient(colors: [Color(red: 0.26, green: 0.52, blue: 0.96), Color(red: 0.62, green: 0.45, blue: 0.93)],
                                startPoint: .bottomLeading, endPoint: .topTrailing))
+        case .codex:
+            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .foregroundStyle(Color(white: 0.9))
         }
     }
 
-    /// Claude shows its numbers in the notch; Gemini has none to read, so its button opens the page.
     /// For --usagetest: the same thing a click does.
     func pressForTest() { press() }
 
     private func press() {
-        if kind == .claude, Prefs.bool(Prefs.usageInAppWindow) {
+        if kind == .codex {
+            UsagePages.openCodex()
+        } else if kind == .claude, Prefs.bool(Prefs.usageInAppWindow) {
             UsagePages.openClaude()
         } else if kind == .gemini, Prefs.bool(Prefs.geminiOpensApp) {
             UsagePages.openGemini()  // for people who'd rather jump into Gemini itself
@@ -162,6 +171,8 @@ struct UsageIconButton: View {
 
     private var help: String {
         switch kind {
+        case .codex:
+            return "Codex usage"
         case .gemini:
             return "Gemini usage"
         case .claude:
