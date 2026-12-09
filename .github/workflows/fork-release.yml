@@ -1,0 +1,36 @@
+name: Publish NotchNest for macOS
+
+on:
+  push:
+    branches: [release/notchnest-0.2.11]
+    paths: [.github/workflows/fork-release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: notchnest-v0.2.11
+
+jobs:
+  release:
+    if: github.repository == 'adesai-24/NotchNest'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/libexec/PlistBuddy             -c 'Set :CFBundleShortVersionString 0.2.11'             -c 'Set :CFBundleVersion 15' Info.plist
+          bash build.sh
+          codesign --verify --deep --strict build/NotchNest.app
+          ditto -c -k --sequesterRsrc --keepParent             build/NotchNest.app build/NotchNest-0.2.11-macOS-arm64.zip
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create v0.2.11 build/NotchNest-0.2.11-macOS-arm64.zip             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title 'NotchNest 0.2.11'             --notes 'Apple silicon, macOS 14 or later. Adds Appearance settings, smoother notch transitions, and a new app icon. Download the ZIP, quit any running copy, and move NotchNest.app to Applications. This fork build is distributed as a manual download.'
