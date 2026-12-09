@@ -22,7 +22,7 @@ struct SettingsView: View {
             GoogleSettings(auth: auth, calendar: calendar, tasks: tasks)
                 .tabItem { Label("Google", systemImage: "person.crop.circle") }
             ClaudeSettings(claude: claude)
-                .tabItem { Label("Claude & Gemini", systemImage: "sparkle") }
+                .tabItem { Label("AI Tools", systemImage: "sparkle") }
         }
         .padding(.top, 10)
         .frame(width: 560, height: 620)
@@ -243,6 +243,7 @@ struct ClaudeSettings: View {
     @AppStorage(Prefs.claudeAlerts) private var enabled = true
     @AppStorage(Prefs.claudeWait) private var wait = 60
     @AppStorage(Prefs.geminiUsage) private var gemini = false
+    @AppStorage(Prefs.codexUsage) private var codex = true
     @AppStorage(Prefs.claudeUsageInApp) private var claudeInApp = true
     @AppStorage(Prefs.claudeUsageButton) private var claudeButton = true
     @AppStorage(Prefs.usageInAppWindow) private var inAppWindow = true
@@ -301,8 +302,12 @@ struct ClaudeSettings: View {
                 Text("Google keeps no usage numbers on this Mac, so NotchNest reads them from Gemini's own Usage limits screen while Gemini stays in the background — nothing appears on screen, and Gemini has to be running. Needs Accessibility permission.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Codex usage button in the notch", isOn: $codex)
+                Text("Opens the Codex usage dashboard in your browser.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            Section("Open each app's own usage window") {
+            Section("Open Claude and Gemini usage in their apps") {
                 Toggle("Show usage inside Claude and Gemini, over what you're doing", isOn: $inAppWindow)
                 Text("NotchNest does what you'd do: brings the app forward, presses ⌘, and clicks Usage. Your chat stays where it was. This needs Accessibility permission, and falls back to the usage page when it can't.")
                     .font(.caption)

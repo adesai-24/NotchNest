@@ -69,6 +69,7 @@ enum Prefs {
     static let claudeWait = "claudeWait"
     static let claudeUsage = "claudeUsage"
     static let geminiUsage = "geminiUsage"
+    static let codexUsage = "codexUsage"
     static let claudeUsageButton = "claudeUsageButton"
     static let claudeUsageInApp = "claudeUsageInApp"
     static let usageInAppWindow = "usageInAppWindow"
@@ -95,6 +96,7 @@ enum Prefs {
             timerActivity: true, timerSound: true, pomodoroFocus: 25, pomodoroBreak: 5, pomodoroAuto: true,
             privacyActivity: true, downloadActivity: true, autoDownloads: false,
             claudeAlerts: true, claudeWait: 60,
+            codexUsage: true,
             // On for people who have the Gemini app.
             geminiUsage: FileManager.default.fileExists(atPath: "/Applications/Gemini.app"),
             claudeUsageButton: FileManager.default.fileExists(atPath: "/Applications/Claude.app"),
