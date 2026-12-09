@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.ps
 
 /// Internal battery level and power state, updated by IOKit power-source notifications.
@@ -22,6 +22,37 @@ final class BatteryMonitor {
         if let source = IOPSNotificationCreateRunLoopSource(callback, context)?.takeRetainedValue() {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
             self.source = source
+        }
+    }
+
+    private(set) var changingPowerMode = false
+
+    func setLowPowerMode(_ enabled: Bool) {
+        guard hasBattery, !changingPowerMode else { return }
+        changingPowerMode = true
+        let source = pluggedIn ? "-c" : "-b"
+        let value = enabled ? "1" : "0"
+        Task {
+            defer { changingPowerMode = false }
+            let status = await Task.detached {
+                // Macs with High Power Mode expose the three-state powermode setting.
+                let command = "key=lowpowermode; if /usr/bin/pmset -g | /usr/bin/grep -Eq '^[[:space:]]*powermode[[:space:]]'; then key=powermode; fi; /usr/bin/pmset \(source) $key \(value)"
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                process.arguments = ["-e", "try", "-e", "do shell script \"\(command)\" with administrator privileges",
+                                     "-e", "on error number -128", "-e", "return", "-e", "end try"]
+                do {
+                    try process.run()
+                    process.waitUntilExit()
+                    return process.terminationStatus
+                } catch { return Int32(-1) }
+            }.value
+            if status != 0 {
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t change Low Power Mode"
+                alert.informativeText = "Check the power mode options for your Mac in System Settings → Battery."
+                alert.runModal()
+            }
         }
     }
 

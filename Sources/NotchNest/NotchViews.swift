@@ -276,6 +276,8 @@ struct StatusCard: View {
     let vm: NotchViewModel
     @AppStorage(Prefs.weather) private var weatherEnabled = true
 
+    @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+
     var body: some View {
         let stats = vm.stats
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -296,6 +298,18 @@ struct StatusCard: View {
                 title: "Battery \(vm.battery.percent)%" + (vm.battery.isCharging ? " · charging" : ""),
                 detail: [stats.batteryHealth.map { "Health \($0)%" }, stats.batteryCondition,
                          stats.cycleCount.map { "\($0) cycles" }].compactMap { $0 }.joined(separator: " · "))
+            if vm.battery.hasBattery {
+                Toggle("Low Power Mode", isOn: Binding(get: { lowPowerMode }, set: vm.battery.setLowPowerMode))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption)
+                    .disabled(vm.battery.changingPowerMode)
+                    .help(vm.battery.pluggedIn ? "Change the power adapter setting" : "Change the battery power setting")
+                    .onAppear { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+                    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    }
+            }
             if let snapshot = stats.snapshot {
                 row("cpu", title: "CPU " + (snapshot.cpu.map { "\(Int(($0 * 100).rounded()))%" } ?? "…"),
                     detail: "Memory \(Self.memory(snapshot.memoryUsed)) of \(Self.memory(snapshot.memoryTotal))")
