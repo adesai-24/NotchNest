@@ -102,8 +102,8 @@ struct AppearanceSettings: View {
         let color = NotchColor(rawValue: notchColor) ?? .black
 
         ZStack(alignment: .top) {
-            Color.black
-            color.color.opacity(previewOpen ? 1 : 0)
+            Color.black.opacity(previewOpen && color == .glass ? 0 : 1)
+            color.background.opacity(previewOpen ? 1 : 0)
             HStack(spacing: 16) {
                 Label("Nook", systemImage: "house.fill")
                 Label("Tray", systemImage: "tray.fill")
@@ -121,7 +121,8 @@ struct AppearanceSettings: View {
         .background {
             VStack(spacing: 0) {
                 Rectangle().fill(.quaternary).frame(height: 16)
-                Rectangle().fill(Color.secondary.opacity(0.08))
+                LinearGradient(colors: [.blue.opacity(0.26), .purple.opacity(0.12)],
+                               startPoint: .leading, endPoint: .trailing)
             }
         }
         .clipShape(.rect(cornerRadius: 8))

@@ -4,12 +4,17 @@ enum NotchColor: String, CaseIterable {
     case black = "Black"
     case graphite = "Graphite"
     case midnight = "Midnight Blue"
+    case glass = "Glass"
 
-    var color: Color {
+    @ViewBuilder var background: some View {
         switch self {
-        case .black: return .black
-        case .graphite: return Color(white: 0.12)
-        case .midnight: return Color(red: 0.06, green: 0.09, blue: 0.16)
+        case .black: Color.black
+        case .graphite: Color(white: 0.12)
+        case .midnight: Color(red: 0.06, green: 0.09, blue: 0.16)
+        case .glass:
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(0.42))
         }
     }
 }
@@ -34,8 +39,8 @@ struct NotchRootView: View {
 
         // The layout stays fixed while one animated silhouette clips the fill and both content layers.
         ZStack(alignment: .top) {
-            Color.black
-            expandedColor.color.opacity(vm.isOpen ? 1 : 0)
+            Color.black.opacity(vm.isOpen && expandedColor == .glass ? 0 : 1)
+            expandedColor.background.opacity(vm.isOpen ? 1 : 0)
             if !vm.isOpen {
                 closedContent
                     .frame(width: vm.closedShapeSize.width)
