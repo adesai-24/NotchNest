@@ -303,7 +303,7 @@ struct ClaudeSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Codex usage button in the notch", isOn: $codex)
-                Text("Opens the Codex usage dashboard in your browser.")
+                Text("Hover to see your remaining limits and reset times. Click to open the usage dashboard.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

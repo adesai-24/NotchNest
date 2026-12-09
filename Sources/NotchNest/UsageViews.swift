@@ -125,6 +125,7 @@ struct UsageIconButton: View {
     var vm: NotchViewModel?
     
     @State private var hovering = false
+    @State private var showingCodex = false
 
     var body: some View {
         Button { press() } label: {
@@ -135,7 +136,27 @@ struct UsageIconButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hovering = inside
+            if kind == .codex {
+                showingCodex = inside
+                if inside { CodexUsage.shared.refresh() }
+            }
+        }
+        .popover(isPresented: $showingCodex, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Codex usage").font(.headline)
+                ForEach(Array(CodexUsage.shared.lines.enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.callout)
+                }
+                if !CodexUsage.shared.message.isEmpty {
+                    Text(CodexUsage.shared.message).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .frame(width: 280, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
         .help(help)
         .accessibilityLabel(help)
     }
