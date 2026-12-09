@@ -1,0 +1,115 @@
+name: Publish signed NotchNest update
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: notchnest-fork-release
+
+jobs:
+  release:
+    if: github.repository == 'adesai-24/NotchNest' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - name: Configure the fork's Sparkle feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import binascii
+          import os
+          from pathlib import Path
+          import plistlib
+          import re
+          import subprocess
+
+          try:
+              seed = base64.b64decode(os.environ["SPARKLE_PRIVATE_KEY"].strip(), validate=True)
+          except binascii.Error:
+              raise SystemExit("SPARKLE_PRIVATE_KEY must be a base64-encoded Ed25519 seed.")
+          if len(seed) != 32:
+              raise SystemExit("Set SPARKLE_PRIVATE_KEY to a base64-encoded 32-byte Ed25519 seed.")
+
+          # Wrap the seed in PKCS#8 so OpenSSL can derive the public key without writing the seed to disk.
+          private_der = bytes.fromhex("302e020100300506032b657004220420") + seed
+          openssl = subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip()
+          public_der = subprocess.check_output(
+              [f"{openssl}/bin/openssl", "pkey", "-inform", "DER", "-pubout", "-outform", "DER"],
+              input=private_der,
+          )
+          public_key = base64.b64encode(public_der[-32:]).decode("ascii")
+          path = Path("Info.plist")
+          plist = plistlib.loads(path.read_bytes())
+          version = plist["CFBundleShortVersionString"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or f"v{version}" != os.environ["GITHUB_REF_NAME"]:
+              raise SystemExit("The release tag must match CFBundleShortVersionString.")
+          plist["SUFeedURL"] = f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/releases/latest/download/appcast.xml'
+          plist["SUPublicEDKey"] = public_key
+          plist["SURequireSignedFeed"] = True
+          plist["SUVerifyUpdateBeforeExtraction"] = True
+          path.write_bytes(plistlib.dumps(plist, sort_keys=False))
+          Path("build").mkdir(exist_ok=True)
+          Path("build/update-key.txt").write_text(public_key + "\n")
+          PY
+
+      - name: Verify the update key against the first fork release
+        if: github.ref_name != 'v0.2.13'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.2.13 --repo "$GITHUB_REPOSITORY" --pattern update-key.txt --output build/installed-update-key.txt
+          cmp build/update-key.txt build/installed-update-key.txt || {
+            echo "The signing key differs from the key installed by v0.2.13." >&2
+            exit 1
+          }
+
+      - name: Build and package
+        run: |
+          bash build.sh
+          codesign --verify --deep --strict build/NotchNest.app
+          ditto -c -k --sequesterRsrc --keepParent build/NotchNest.app "build/NotchNest-${GITHUB_REF_NAME#v}-macOS-arm64.zip"
+
+      - name: Sign the download and appcast
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          zip="NotchNest-$version-macOS-arm64.zip"
+          signer=".build/artifacts/sparkle/Sparkle/bin/sign_update"
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
+          signature=$(printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$signer" --ed-key-file - "build/$zip")
+          cat > build/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>NotchNest</title>
+              <item>
+                <title>NotchNest $version</title>
+                <sparkle:version>$build</sparkle:version>
+                <sparkle:shortVersionString>$version</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <enclosure url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$zip" type="application/octet-stream" $signature />
+              </item>
+            </channel>
+          </rss>
+          EOF
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$signer" --ed-key-file - build/appcast.xml
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$signer" --ed-key-file - --verify build/appcast.xml
+
+      - name: Publish the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "build/NotchNest-$version-macOS-arm64.zip" build/appcast.xml build/update-key.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "NotchNest $version" --generate-notes

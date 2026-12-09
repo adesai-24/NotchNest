@@ -47,6 +47,12 @@ Before running it you need:
 - the GitHub CLI signed in (`gh auth status`)
 - the Sparkle key in your Keychain (see below)
 
+### GitHub Actions releases for adesai-24/NotchNest
+
+The signed fork workflow reads the repository Actions secret `SPARKLE_PRIVATE_KEY`. Use the same base64-encoded 32-byte Ed25519 seed for every release, and keep a private backup. The workflow sets the fork feed and corresponding public key in the shipped app. The checked-in plist keeps the original feed for the upstream build path.
+
+To release, increment `CFBundleVersion` and update `CFBundleShortVersionString` in `Info.plist`. Commit and push to `main`, then push a matching version tag (for example, `v0.2.14`). The workflow publishes an Apple silicon ZIP and a signed appcast. Later releases check their public key against the one published with v0.2.13.
+
 ## The Sparkle signing key: back it up!
 
 Updates are signed with a private EdDSA key that `generate_keys` saved in your **login Keychain** (item: *Private key for signing Sparkle updates*). The matching public key is `SUPublicEDKey` in `Info.plist`.
