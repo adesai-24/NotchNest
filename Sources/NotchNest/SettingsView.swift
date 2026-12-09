@@ -101,7 +101,7 @@ struct AppearanceSettings: View {
                                topRadius: previewOpen ? 7 : 4, bottomRadius: previewOpen ? cornerRadius / 2 : 5)
         let color = NotchColor(rawValue: notchColor) ?? .black
 
-        ZStack(alignment: .top) {
+        return ZStack(alignment: .top) {
             Color.black.opacity(previewOpen && color == .glass ? 0 : 1)
             color.background.opacity(previewOpen ? 1 : 0)
             HStack(spacing: 16) {
