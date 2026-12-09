@@ -37,9 +37,9 @@ enum DisplayMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .notch: return "Built-in display (with the notch)"
+        case .notch: return "Built-in notch"
         case .primary: return "Main display"
-        case .pointer: return "The display the pointer is on"
+        case .pointer: return "Display under pointer"
         }
     }
 

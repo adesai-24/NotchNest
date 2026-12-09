@@ -236,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: SettingsView(auth: auth, calendar: calendar, weather: weather, updater: updater,
                                        claude: claude, apple: apple, tasks: tasks)))
-            window.title = "NotchNest"
+            window.title = "NotchNest Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             // Show up on the Space you're looking at, not the one it was first opened on.

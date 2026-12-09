@@ -13,17 +13,18 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GoogleSettings(auth: auth, calendar: calendar, tasks: tasks)
-                .tabItem { Label("Google", systemImage: "person.crop.circle") }
-            AppleSettings(apple: apple, calendar: calendar, tasks: tasks)
-                .tabItem { Label("Apple", systemImage: "applelogo") }
             GeneralSettings(weather: weather, updater: updater)
                 .tabItem { Label("General", systemImage: "gearshape") }
             AppearanceSettings()
                 .tabItem { Label("Appearance", systemImage: "paintbrush") }
+            AppleSettings(apple: apple, calendar: calendar, tasks: tasks)
+                .tabItem { Label("Apple", systemImage: "applelogo") }
+            GoogleSettings(auth: auth, calendar: calendar, tasks: tasks)
+                .tabItem { Label("Google", systemImage: "person.crop.circle") }
             ClaudeSettings(claude: claude)
                 .tabItem { Label("Claude & Gemini", systemImage: "sparkle") }
         }
+        .padding(.top, 10)
         .frame(width: 560, height: 620)
     }
 }
@@ -35,46 +36,96 @@ struct AppearanceSettings: View {
     @AppStorage(Prefs.notchShadow) private var showsShadow = true
     @AppStorage(Prefs.notchMotion) private var motion = NotchMotion.standard.rawValue
 
+    @State private var previewOpen = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Form {
-            Section("Expanded notch") {
-                Picker("Background", selection: $notchColor) {
+            Section("Preview") {
+                preview
+                LabeledContent("Try the opening and closing animation") {
+                    Button(previewOpen ? "Close Preview" : "Open Preview") {
+                        let animation = (NotchMotion(rawValue: motion) ?? .standard).animation
+                        withAnimation(animation) { previewOpen.toggle() }
+                    }
+                }
+            }
+            Section("Look") {
+                Picker("Notch color", selection: $notchColor) {
                     ForEach(NotchColor.allCases, id: \.rawValue) { color in
                         Text(color.rawValue).tag(color.rawValue)
                     }
                 }
-                Slider(value: $cornerRadius, in: 8...40, step: 1) {
-                    Text("Corner radius (\(Int(cornerRadius)) pt)")
+                Slider(value: $cornerRadius, in: 8...40) {
+                    Text("Rounded corners")
+                } minimumValueLabel: {
+                    Image(systemName: "square")
+                        .accessibilityHidden(true)
+                } maximumValueLabel: {
+                    Image(systemName: "app")
+                        .accessibilityHidden(true)
                 }
-                Toggle("Show shadow", isOn: $showsShadow)
+                .accessibilityValue("\(Int(cornerRadius)) points")
+                Toggle("Drop shadow", isOn: $showsShadow)
             }
-            Section("Animation") {
-                Picker("Open and close speed", selection: $motion) {
+            Section("Behavior") {
+                Picker("Animation speed", selection: $motion) {
                     ForEach(NotchMotion.allCases, id: \.rawValue) { option in
                         Text(option.rawValue).tag(option.rawValue)
                     }
                 }
-                Text("macOS Reduce Motion takes precedence.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section("Displays") {
-                Picker("Show the notch on", selection: $displayMode) {
+                .disabled(reduceMotion)
+                if reduceMotion {
+                    Text("Animations are off while Reduce Motion is on in macOS.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Picker("Show on", selection: $displayMode) {
                     ForEach(DisplayMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                 }
-                Text("On displays without a physical notch, NotchNest draws one in the middle of the menu bar.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
-            Button("Reset Appearance") {
+            Button("Restore Appearance Defaults") {
                 displayMode = DisplayMode.notch.rawValue
                 notchColor = NotchColor.black.rawValue
                 cornerRadius = Prefs.defaultNotchCornerRadius
                 showsShadow = true
                 motion = NotchMotion.standard.rawValue
+                previewOpen = true
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var preview: some View {
+        let shape = NotchShape(size: previewOpen ? CGSize(width: 248, height: 66) : CGSize(width: 96, height: 20),
+                               topRadius: previewOpen ? 7 : 4, bottomRadius: previewOpen ? cornerRadius / 2 : 5)
+        let color = NotchColor(rawValue: notchColor) ?? .black
+
+        ZStack(alignment: .top) {
+            Color.black
+            color.color.opacity(previewOpen ? 1 : 0)
+            HStack(spacing: 16) {
+                Label("Nook", systemImage: "house.fill")
+                Label("Tray", systemImage: "tray.fill")
+                Label("Tasks", systemImage: "checklist")
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.top, 28)
+            .opacity(previewOpen ? 1 : 0)
+        }
+        .frame(height: 84)
+        .clipShape(shape)
+        .compositingGroup()
+        .shadow(color: .black.opacity(previewOpen && showsShadow ? 0.55 : 0), radius: 8, y: 5)
+        .background {
+            VStack(spacing: 0) {
+                Rectangle().fill(.quaternary).frame(height: 16)
+                Rectangle().fill(Color.secondary.opacity(0.08))
+            }
+        }
+        .clipShape(.rect(cornerRadius: 8))
+        .accessibilityHidden(true)
     }
 }
 
