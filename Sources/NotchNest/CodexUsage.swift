@@ -12,7 +12,7 @@ final class CodexUsage {
     func refresh() {
         guard !loading, Date() >= nextRead else { return }
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex")
-        let paths = [app?.appendingPathComponent("Contents/Resources/codex").path,
+        let paths: [String?] = [app?.appendingPathComponent("Contents/Resources/codex").path,
                      "/Applications/Codex.app/Contents/Resources/codex",
                      "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
         guard let path = paths.compactMap({ $0 }).first(where: FileManager.default.isExecutableFile(atPath:)) else {
