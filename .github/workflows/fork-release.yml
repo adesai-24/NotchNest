@@ -33,4 +33,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v0.2.12 build/NotchNest-0.2.12-macOS-arm64.zip             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title 'NotchNest 0.2.12'             --notes 'Apple silicon, macOS 14 or later. Simplifies Appearance settings and adds a live preview for color, corners, shadow, and animation speed. Download the ZIP, quit any running copy, and move NotchNest.app to Applications. This fork build is distributed as a manual download.'
+          gh release create v0.2.12 build/NotchNest-0.2.12-macOS-arm64.zip             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title 'NotchNest 0.2.12'             --notes 'Apple silicon, macOS 14 or later. Simplifies Appearance settings and adds a live preview, a Glass style, and a Codex usage shortcut. Download the ZIP, quit any running copy, and move NotchNest.app to Applications. This fork build is distributed as a manual download.'
