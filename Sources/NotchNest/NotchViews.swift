@@ -1,5 +1,19 @@
 import SwiftUI
 
+enum NotchColor: String, CaseIterable {
+    case black = "Black"
+    case graphite = "Graphite"
+    case midnight = "Midnight Blue"
+
+    var color: Color {
+        switch self {
+        case .black: return .black
+        case .graphite: return Color(white: 0.12)
+        case .midnight: return Color(red: 0.06, green: 0.09, blue: 0.16)
+        }
+    }
+}
+
 struct NotchRootView: View {
     let vm: NotchViewModel
     // Read in body so toggling these in Settings refreshes the closed notch immediately.
@@ -7,29 +21,52 @@ struct NotchRootView: View {
     @AppStorage(Prefs.eventActivity) private var eventActivity = true
     @AppStorage(Prefs.lyrics) private var lyricsEnabled = true
 
+    @AppStorage(Prefs.notchColor) private var notchColor = NotchColor.black.rawValue
+    @AppStorage(Prefs.notchCornerRadius) private var cornerRadius = Prefs.defaultNotchCornerRadius
+    @AppStorage(Prefs.notchShadow) private var showsShadow = true
+
     var body: some View {
         let _ = (musicActivity, eventActivity, lyricsEnabled)
         let size = vm.shapeSize
-        let shape = NotchShape(topRadius: vm.isOpen ? NotchViewModel.openFlare : NotchViewModel.closedFlare,
-                               bottomRadius: vm.isOpen ? 28 : (vm.detailHeight > 0 ? 14 : 10))
+        let shape = NotchShape(size: size, topRadius: vm.isOpen ? NotchViewModel.openFlare : NotchViewModel.closedFlare,
+                               bottomRadius: vm.isOpen ? cornerRadius : (vm.detailHeight > 0 ? 14 : 10))
+        let expandedColor = NotchColor(rawValue: notchColor) ?? .black
+
+        // The layout stays fixed while one animated silhouette clips the fill and both content layers.
         ZStack(alignment: .top) {
-            shape.fill(Color.black)
-                .shadow(color: .black.opacity(vm.isOpen ? 0.6 : 0), radius: 18, y: 8)
-            content
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .clipShape(shape)
+            Color.black
+            expandedColor.color.opacity(vm.isOpen ? 1 : 0)
+            if !vm.isOpen {
+                closedContent
+                    .frame(width: vm.closedShapeSize.width)
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+            if vm.isOpen {
+                OpenNotchView(vm: vm)
+                    .frame(width: NotchViewModel.openSize.width - 2 * (NotchViewModel.openFlare + 16),
+                           height: NotchViewModel.openSize.height)
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
         }
-        .frame(width: size.width, height: size.height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipShape(shape)
+        .compositingGroup()
+        .shadow(color: .black.opacity(vm.isOpen && showsShadow ? 0.6 : 0), radius: 18, y: 8)
         .contentShape(shape)
-        .overlay(alignment: .topTrailing) {
-            // Outside the notch's clipping, so a tall card hangs below it like a dropdown.
-            if vm.isOpen { cards.padding(.trailing, NotchViewModel.openFlare + 8) }
+        .overlay(alignment: .top) {
+            // Cards can hang below the silhouette like dropdowns.
+            if vm.isOpen {
+                cards.padding(.trailing, NotchViewModel.openFlare + 8)
+                    .frame(width: NotchViewModel.openSize.width, alignment: .trailing)
+            }
         }
         .overlay(alignment: .top) {
             // Only the notch row: the row under it (lyrics, Allow/Deny, Add to Tray) takes its own clicks.
             if !vm.isOpen {
                 Color.clear
-                    .frame(height: vm.geometry.notchSize.height)
+                    .frame(width: size.width, height: vm.geometry.notchSize.height)
                     .contentShape(Rectangle())
                     .onTapGesture { location in closedTap(at: location, width: size.width) }
             }
@@ -47,7 +84,6 @@ struct NotchRootView: View {
             Divider()
             Button("Quit NotchNest") { NSApp.terminate(nil) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.notch, value: vm.liveActivity)
         .animation(.notch, value: vm.miniActivity)
         .animation(.notch, value: vm.detailHeight)
@@ -100,19 +136,13 @@ struct NotchRootView: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if vm.isOpen {
-            // Fixed size so the spring reveals the layout instead of squashing it.
-            OpenNotchView(vm: vm)
-                .frame(width: NotchViewModel.openSize.width - 2 * (NotchViewModel.openFlare + 16),
-                       height: NotchViewModel.openSize.height)
-                .transition(.blurFade)
-        } else if let activity = vm.liveActivity {
+    @ViewBuilder private var closedContent: some View {
+        if let activity = vm.liveActivity {
             LiveActivityView(activity: activity, vm: vm)
-                .transition(.blurFade)
+                .transition(.opacity)
         } else if let activity = vm.miniActivity {
             MiniActivityView(activity: activity, vm: vm)
-                .transition(.blurFade)
+                .transition(.opacity)
         }
     }
 }
@@ -759,21 +789,5 @@ struct BatteryBadge: View {
         case 13..<38: return "battery.25"
         default: return "battery.0"
         }
-    }
-}
-
-private struct BlurFade: ViewModifier {
-    let active: Bool
-    func body(content: Content) -> some View {
-        content
-            .blur(radius: active ? 8 : 0)
-            .opacity(active ? 0 : 1)
-            .scaleEffect(active ? 0.92 : 1, anchor: .top)
-    }
-}
-
-extension AnyTransition {
-    static var blurFade: AnyTransition {
-        .modifier(active: BlurFade(active: true), identity: BlurFade(active: false))
     }
 }

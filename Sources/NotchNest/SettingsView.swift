@@ -19,10 +19,62 @@ struct SettingsView: View {
                 .tabItem { Label("Apple", systemImage: "applelogo") }
             GeneralSettings(weather: weather, updater: updater)
                 .tabItem { Label("General", systemImage: "gearshape") }
+            AppearanceSettings()
+                .tabItem { Label("Appearance", systemImage: "paintbrush") }
             ClaudeSettings(claude: claude)
                 .tabItem { Label("Claude & Gemini", systemImage: "sparkle") }
         }
         .frame(width: 560, height: 620)
+    }
+}
+
+struct AppearanceSettings: View {
+    @AppStorage(Prefs.displayMode) private var displayMode = DisplayMode.notch.rawValue
+    @AppStorage(Prefs.notchColor) private var notchColor = NotchColor.black.rawValue
+    @AppStorage(Prefs.notchCornerRadius) private var cornerRadius = Prefs.defaultNotchCornerRadius
+    @AppStorage(Prefs.notchShadow) private var showsShadow = true
+    @AppStorage(Prefs.notchMotion) private var motion = NotchMotion.standard.rawValue
+
+    var body: some View {
+        Form {
+            Section("Expanded notch") {
+                Picker("Background", selection: $notchColor) {
+                    ForEach(NotchColor.allCases, id: \.rawValue) { color in
+                        Text(color.rawValue).tag(color.rawValue)
+                    }
+                }
+                Slider(value: $cornerRadius, in: 8...40, step: 1) {
+                    Text("Corner radius (\(Int(cornerRadius)) pt)")
+                }
+                Toggle("Show shadow", isOn: $showsShadow)
+            }
+            Section("Animation") {
+                Picker("Open and close speed", selection: $motion) {
+                    ForEach(NotchMotion.allCases, id: \.rawValue) { option in
+                        Text(option.rawValue).tag(option.rawValue)
+                    }
+                }
+                Text("macOS Reduce Motion takes precedence.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Displays") {
+                Picker("Show the notch on", selection: $displayMode) {
+                    ForEach(DisplayMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                }
+                Text("On displays without a physical notch, NotchNest draws one in the middle of the menu bar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Button("Reset Appearance") {
+                displayMode = DisplayMode.notch.rawValue
+                notchColor = NotchColor.black.rawValue
+                cornerRadius = Prefs.defaultNotchCornerRadius
+                showsShadow = true
+                motion = NotchMotion.standard.rawValue
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
@@ -41,7 +93,6 @@ struct GeneralSettings: View {
     @AppStorage(Prefs.clipboardHistory) private var clipboardHistory = true
     @AppStorage(Prefs.weather) private var weatherEnabled = true
     @AppStorage(Prefs.weatherCity) private var weatherCity = ""
-    @AppStorage(Prefs.displayMode) private var displayMode = DisplayMode.notch.rawValue
     @AppStorage(Prefs.timerActivity) private var timerActivity = true
     @AppStorage(Prefs.timerSound) private var timerSound = true
     @AppStorage(Prefs.pomodoroFocus) private var pomodoroFocus = 25
@@ -62,14 +113,6 @@ struct GeneralSettings: View {
                 Toggle("Haptic feedback", isOn: $haptics)
                 Toggle("Two-finger swipes", isOn: $swipes)
                 Text("On the player: left/right changes the track, up/down the volume. On the tab bar: left/right switches tabs.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section("Displays") {
-                Picker("Show the notch on", selection: $displayMode) {
-                    ForEach(DisplayMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
-                }
-                Text("On a screen without a notch (an external monitor, an M1 MacBook Air, or with the lid closed), NotchNest draws a small black notch in the middle of the menu bar. Hover over it the same way.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -10,11 +10,36 @@ cd "$(dirname "$0")"
 
 VERSION="${1:?usage: ./release.sh <version> [release notes]}"
 NOTES="${2:-NotchNest $VERSION}"
-REPO="Pranav1378/NotchNest"
 SPARKLE_BIN=.build/artifacts/sparkle/Sparkle/bin
 
+[ "$(git branch --show-current)" = main ] || { echo "Switch to main before releasing."; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first."; exit 1; }
 if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then echo "v$VERSION already exists."; exit 1; fi
+
+# Publish to the repository the bundled updater actually checks.
+PLIST_BUDDY=/usr/libexec/PlistBuddy
+FEED=$("$PLIST_BUDDY" -c "Print :SUFeedURL" Info.plist)
+FEED_PATTERN='^https://github[.]com/([[:alnum:]_.-]+/[[:alnum:]_.-]+)/releases/latest/download/appcast[.]xml$'
+if [[ ! "$FEED" =~ $FEED_PATTERN ]]; then
+    echo "SUFeedURL must point to appcast.xml on a GitHub repository's latest release." >&2
+    exit 1
+fi
+REPO="${BASH_REMATCH[1]}"
+ORIGIN=$(git remote get-url --push origin)
+case "${ORIGIN%.git}" in
+    "https://github.com/$REPO"|"git@github.com:$REPO"|"ssh://git@github.com/$REPO") ;;
+    *) echo "Origin and SUFeedURL must point to the same repository ($REPO)." >&2; exit 1 ;;
+esac
+
+# Check the signing identity before changing the version or creating a release.
+if [ ! -x "$SPARKLE_BIN/generate_keys" ]; then
+    swift build -c release
+fi
+PUBLIC_KEY=$("$PLIST_BUDDY" -c "Print :SUPublicEDKey" Info.plist)
+if [ "$("$SPARKLE_BIN/generate_keys" -p)" != "$PUBLIC_KEY" ]; then
+    echo "The Sparkle key in your Keychain must match SUPublicEDKey in Info.plist." >&2
+    exit 1
+fi
 
 # Sparkle decides "newer" from the build number, so it always goes up by one.
 BUILD=$(( $(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist) + 1 ))

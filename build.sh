@@ -7,9 +7,10 @@ swift build -c release
 
 APP=build/NotchNest.app
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources"
 cp .build/release/NotchNest "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
+cp Resources/NotchNest.icns "$APP/Contents/Resources/"
 # Sparkle (over-the-air updates) keeps its own signature from the Sparkle project.
 ditto .build/release/Sparkle.framework "$APP/Contents/Frameworks/Sparkle.framework"
 

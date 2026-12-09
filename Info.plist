@@ -6,6 +6,8 @@
 	<string>NotchNest</string>
 	<key>CFBundleExecutable</key>
 	<string>NotchNest</string>
+	<key>CFBundleIconFile</key>
+	<string>NotchNest.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.pranav.NotchNest</string>
 	<key>CFBundleName</key>

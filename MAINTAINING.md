@@ -34,7 +34,13 @@ This:
 5. commits, tags `v0.2.0`, pushes
 6. creates a GitHub release with the zip and appcast attached
 
-Installed copies read `https://github.com/Pranav1378/NotchNest/releases/latest/download/appcast.xml` and offer the update within a day.
+Installed copies check the feed in their bundled `Info.plist` and offer a signed update within a day. **Check for Updates…** checks immediately.
+
+### Publishing from a fork
+
+On macOS, run `./build.sh` to fetch Sparkle's tools. Use `.build/artifacts/sparkle/Sparkle/bin/generate_keys` to create a signing key on your release Mac if you need one. Set `SUFeedURL` in `Info.plist` to `https://github.com/OWNER/REPO/releases/latest/download/appcast.xml` for your fork and set `SUPublicEDKey` to the public key printed by `generate_keys -p`. Commit both settings, then run `release.sh` from `main` with the fork configured as `origin`.
+
+Install the first fork release once to enroll that copy in the fork's feed. Later releases signed with the same key arrive through **Check for Updates…**. Existing upstream installations continue to check the original repository and trust its signing key.
 
 Before running it you need:
 - a clean git tree

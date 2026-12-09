@@ -97,6 +97,23 @@ extension Animation {
     static let notch = Animation.spring(response: 0.42, dampingFraction: 0.8)
 }
 
+enum NotchMotion: String, CaseIterable {
+    case quick = "Quick"
+    case standard = "Standard"
+    case slow = "Slow"
+    case off = "Off"
+
+    @MainActor var animation: Animation? {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return nil }
+        switch self {
+        case .quick: return .easeInOut(duration: 0.18)
+        case .standard: return .easeInOut(duration: 0.28)
+        case .slow: return .easeInOut(duration: 0.42)
+        case .off: return nil
+        }
+    }
+}
+
 @Observable @MainActor
 final class NotchViewModel {
     static let openSize = CGSize(width: 660, height: 232)
@@ -110,6 +127,7 @@ final class NotchViewModel {
     static let lyricsHeight: CGFloat = 24
 
     var isOpen = false
+    private(set) var isClosing = false
     var tab: NotchTab { didSet { UserDefaults.standard.set(tab.rawValue, forKey: Prefs.lastTab) } }
     var trayMode: TrayMode = .files
     var fileDragActive = false
@@ -251,7 +269,10 @@ final class NotchViewModel {
 
     /// Size of the black shape, including the flared top corners.
     var shapeSize: CGSize {
-        if isOpen { return Self.openSize }
+        isOpen ? Self.openSize : closedShapeSize
+    }
+
+    var closedShapeSize: CGSize {
         let plain = geometry.notchSize.width + Self.closedFlare * 2
         let height = geometry.notchSize.height
         if liveActivity != nil {
@@ -419,9 +440,15 @@ final class NotchViewModel {
 
     // MARK: Opening and tabs
 
+    private var openCloseAnimation: Animation? {
+        let storedValue = UserDefaults.standard.string(forKey: Prefs.notchMotion)
+        return (storedValue.flatMap(NotchMotion.init(rawValue:)) ?? .standard).animation
+    }
+
     func open(tab: NotchTab? = nil) {
         let wasOpen = isOpen
-        withAnimation(.notch) {
+        isClosing = false
+        withAnimation(wasOpen ? .notch : openCloseAnimation) {
             if let tab {
                 self.tab = tab
             } else if !wasOpen && Date().timeIntervalSince(closedAt) > 10 {
@@ -437,13 +464,17 @@ final class NotchViewModel {
 
     func close() {
         guard isOpen else { return }
-        closedAt = Date()
-        withAnimation(.notch) {
+        let closingTime = Date()
+        closedAt = closingTime
+        isClosing = true
+        withAnimation(openCloseAnimation, completionCriteria: .removed) {
             isOpen = false
             composingEvent = false
             statusCardShown = false
             timerCardShown = false
             usageCardShown = false
+        } completion: {
+            if self.closedAt == closingTime { self.isClosing = false }
         }
         eventMessage = nil
         stats.setActive(false)

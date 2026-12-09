@@ -52,6 +52,11 @@ enum Prefs {
     static let lastTab = "lastTab"
     static let hasLaunched = "hasLaunched"
     static let displayMode = "displayMode"
+    static let notchColor = "notchColor"
+    static let notchCornerRadius = "notchCornerRadius"
+    static let notchShadow = "notchShadow"
+    static let notchMotion = "notchMotion"
+    static let defaultNotchCornerRadius = 28.0
     static let timerActivity = "timerActivity"
     static let timerSound = "timerSound"
     static let pomodoroFocus = "pomodoroFocus"
@@ -85,6 +90,8 @@ enum Prefs {
             musicActivity: true, eventActivity: true, chargingActivity: true,
             lyrics: true, headphonesActivity: true, autoScreenshots: true, clipboardHistory: true, weather: true,
             displayMode: DisplayMode.notch.rawValue,
+            notchColor: NotchColor.black.rawValue, notchCornerRadius: defaultNotchCornerRadius,
+            notchShadow: true, notchMotion: NotchMotion.standard.rawValue,
             timerActivity: true, timerSound: true, pomodoroFocus: 25, pomodoroBreak: 5, pomodoroAuto: true,
             privacyActivity: true, downloadActivity: true, autoDownloads: false,
             claudeAlerts: true, claudeWait: 60,

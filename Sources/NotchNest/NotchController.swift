@@ -156,7 +156,7 @@ final class NotchController {
     private func tick() {
         let mouse = NSEvent.mouseLocation
         // "The display the pointer is on": follow it to another screen while the notch is closed.
-        if displayMode == .pointer, !vm.isOpen, !vm.geometry.screenFrame.insetBy(dx: 0, dy: -1).contains(mouse) {
+        if displayMode == .pointer, !vm.isOpen, !vm.isClosing, !vm.geometry.screenFrame.insetBy(dx: 0, dy: -1).contains(mouse) {
             place()
         }
         let geo = vm.geometry
@@ -227,8 +227,8 @@ final class NotchController {
         commandDeleteKey?.isEnabled = onTray && hasSelection
 
         panel.allowsKey = vm.wantsKeyboard
-        // Hand keyboard focus back to the app underneath once the notch closes.
-        if !vm.isOpen && panel.isKeyWindow {
+        // Keep the panel onscreen through the closing animation before returning focus.
+        if !vm.isOpen && !vm.isClosing && panel.isKeyWindow {
             panel.orderOut(nil)
             panel.orderFrontRegardless()
         }
