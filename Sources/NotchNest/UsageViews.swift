@@ -146,8 +146,13 @@ struct UsageIconButton: View {
         .popover(isPresented: $showingCodex, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Codex usage").font(.headline)
-                ForEach(Array(CodexUsage.shared.lines.enumerated()), id: \.offset) { _, line in
-                    Text(line).font(.callout)
+                ForEach(Array(CodexUsage.shared.rows.enumerated()), id: \.offset) { _, row in
+                    switch row {
+                    case let .window(title, used, resets):
+                        UsageProgressRow(title: title, used: used, resets: resets, now: .now)
+                    case let .detail(text):
+                        Text(text).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 if !CodexUsage.shared.message.isEmpty {
                     Text(CodexUsage.shared.message).foregroundStyle(.secondary)
@@ -249,8 +254,8 @@ struct UsageCard: View {
             link("claude.ai") { UsagePages.openClaudePage() }
         }
         if let best {
-            bar("Current session", best.session, resets: best.resets?.session?.resetsAt, now: now)
-            bar("This week", best.week, resets: best.resets?.week?.resetsAt, now: now)
+            UsageProgressRow(title: "Current session", used: best.session, resets: best.resets?.session?.resetsAt, now: now)
+            UsageProgressRow(title: "This week", used: best.week, resets: best.resets?.week?.resetsAt, now: now)
         } else {
             Text("Open the Claude app once and its numbers appear here.")
                 .font(.system(size: 9))
@@ -277,8 +282,8 @@ struct UsageCard: View {
             link("open") { UsagePages.openGemini() }
         }
         if let reading = vm.gemini.latest {
-            bar("Current usage", reading.session, now: now, note: reading.sessionResets)
-            bar("Weekly limit", reading.week, now: now, note: reading.weekResets)
+            UsageProgressRow(title: "Current usage", used: reading.session, now: now, note: reading.sessionResets)
+            UsageProgressRow(title: "Weekly limit", used: reading.week, now: now, note: reading.weekResets)
         } else {
             Text(vm.gemini.isReading ? "Reading Gemini's usage…"
                  : "Open Gemini once and these fill in; NotchNest reads them quietly after that.")
@@ -289,30 +294,6 @@ struct UsageCard: View {
     }
 
     // MARK: Pieces
-
-    private func bar(_ title: String, _ used: Double, resets: Date? = nil, now: Date, note: String = "") -> some View {
-        let colour = used >= 90 ? Color(red: 0.87, green: 0.33, blue: 0.30) : Color(red: 0.33, green: 0.52, blue: 0.93)
-        let caption = resets.map { $0 > now ? "Resets \($0.formatted(date: .omitted, time: .shortened))" : "" } ?? note
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 11, weight: .medium))
-                Spacer()
-                Text("\(Int(used.rounded()))% used")
-                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(used >= 90 ? colour : Color.secondary)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.1))
-                    Capsule().fill(colour).frame(width: max(used > 0 ? 4 : 0, geo.size.width * min(used, 100) / 100))
-                }
-            }
-            .frame(height: 5)
-            if !caption.isEmpty {
-                Text(caption).font(.system(size: 9)).foregroundStyle(.secondary)
-            }
-        }
-    }
 
     private func refreshButton(help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -352,4 +333,39 @@ struct UsageCard: View {
 extension Color {
     /// Gemini's blue-purple, for its icon and bars.
     static let gemini = Color(red: 0.32, green: 0.55, blue: 0.98)
+}
+
+private struct UsageProgressRow: View {
+    let title: String
+    let used: Double
+    var resets: Date? = nil
+    let now: Date
+    var note = ""
+
+    var body: some View {
+        let colour = used >= 90 ? Color(red: 0.87, green: 0.33, blue: 0.30) : Color(red: 0.33, green: 0.52, blue: 0.93)
+        let caption = resets.map { reset in
+            let dateStyle: Date.FormatStyle.DateStyle = Calendar.current.isDate(reset, inSameDayAs: now) ? .omitted : .abbreviated
+            return reset > now ? "Resets \(reset.formatted(date: dateStyle, time: .shortened))" : ""
+        } ?? note
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.system(size: 11, weight: .medium))
+                Spacer()
+                Text("\(Int(used.rounded()))% used")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(used >= 90 ? colour : Color.secondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.1))
+                    Capsule().fill(colour).frame(width: max(used > 0 ? 4 : 0, geo.size.width * min(used, 100) / 100))
+                }
+            }
+            .frame(height: 5)
+            if !caption.isEmpty {
+                Text(caption).font(.system(size: 9)).foregroundStyle(.secondary)
+            }
+        }
+    }
 }

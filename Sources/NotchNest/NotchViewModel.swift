@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum NotchTab: String, CaseIterable { case nook, tray, tasks }
+enum NotchTab: String, CaseIterable { case nook, tray, tasks, notes }
 
 enum TrayMode { case files, clipboard }
 
@@ -283,8 +283,8 @@ final class NotchViewModel {
         return CGSize(width: plain, height: height)
     }
 
-    /// Text fields that need the keyboard: the Tasks tab and the quick-add event field.
-    var wantsKeyboard: Bool { isOpen && (tab == .tasks || composingEvent) }
+    /// Text fields that need the keyboard: the Tasks and Notes tabs and the quick-add event field.
+    var wantsKeyboard: Bool { isOpen && (tab == .tasks || tab == .notes || composingEvent) }
 
     /// Shrinks the activity to its small version until clicked back, or until something new
     /// happens: the next listening session, the next meeting.

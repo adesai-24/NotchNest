@@ -50,6 +50,7 @@ enum Prefs {
     static let weatherCity = "weatherCity"
     static let trayItems = "trayItems"
     static let lastTab = "lastTab"
+    static let notes = "notchNotes"
     static let hasLaunched = "hasLaunched"
     static let displayMode = "displayMode"
     static let notchColor = "notchColor"

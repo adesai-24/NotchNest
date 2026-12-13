@@ -7,6 +7,7 @@ NotchNest makes your MacBook's notch useful. Move your pointer onto the notch an
 | **Nook** | What's playing (Spotify, Apple Music, YouTube…) with play/pause/skip, your Google and/or Apple Calendar (with a **+** to add Google events), and a camera mirror |
 | **Tray** | A shelf for files. Drag files onto the notch, or copy a screenshot and press **⌘V**. The **Clipboard** side remembers your last 30 copies. |
 | **Tasks** | Your Google Tasks and/or Apple Reminders, sorted by due date. Tick them off or add new ones. |
+| **Notes** | Start typing a new note and select any saved note to keep editing it. Notes save automatically on this Mac. |
 
 While it's closed, the notch shows little **live activities**: album art and lyrics while music plays, a countdown before meetings, battery when you plug in, and AirPods battery when they connect.
 
@@ -109,7 +110,7 @@ To check yourself: **Settings → General → Check for Updates…**
 | Do this | What happens |
 |---|---|
 | Point at the notch | Opens it. Move away to close it. |
-| Click a tab (Nook / Tray / Tasks) | Switches view. Or **two-finger swipe left/right on the tab bar**. |
+| Click a tab (Nook / Tray / Tasks / Notes) | Switches view. Or **two-finger swipe left/right on the tab bar**. |
 | Two-finger swipe **left/right on the player** | Next / previous song |
 | Two-finger swipe **up/down on the player** | Volume |
 | Click **+** next to the month | Add an event in plain English, like *"Lunch with Sam Friday 1pm"*. Press **Return** to add it. |

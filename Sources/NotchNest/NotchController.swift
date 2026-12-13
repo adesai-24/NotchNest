@@ -28,7 +28,7 @@ final class NotchPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    /// Only text fields need keyboard focus (Tasks, quick-add). Everywhere else the notch leaves
+    /// Only text fields need keyboard focus (Tasks, Notes, quick-add). Everywhere else the notch leaves
     /// focus with the app you're using; clicks still land via first-mouse.
     var allowsKey = false
     override var canBecomeKey: Bool { allowsKey }
@@ -201,7 +201,7 @@ final class NotchController {
         }
 
         // Keep the notch open while you're typing in it, even if the pointer wanders off.
-        let typing = vm.isOpen && panel.isKeyWindow && (vm.composingEvent || !vm.tasks.draft.isEmpty)
+        let typing = vm.isOpen && panel.isKeyWindow && (vm.tab == .notes || vm.composingEvent || !vm.tasks.draft.isEmpty)
         let now = Date()
         if hovering || typing {
             leftSince = nil

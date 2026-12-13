@@ -25,9 +25,16 @@ final class MediaController {
     private var elapsedStamp = Date()
 
     @ObservationIgnored private var pausedAt: Date?
-    @ObservationIgnored private var artKey = ""
-    @ObservationIgnored private var trackKey = ""
-    @ObservationIgnored private var artCache: [String: NSImage] = [:]
+    private struct ArtworkTrack: Hashable {
+        let title: String
+        let artist: String
+        let album: String
+        let bundle: String
+    }
+
+    @ObservationIgnored private var hasPlayerArtwork = false
+    @ObservationIgnored private var artworkTrack: ArtworkTrack?
+    @ObservationIgnored private var artCache: [ArtworkTrack: NSImage] = [:]
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var stopped = false
@@ -148,27 +155,27 @@ final class MediaController {
             if artwork == nil { accent = appIcon?.notchAccent ?? .white }
         }
 
-        // Artwork: use what the player sends; otherwise look the song up once per track.
-        let key = o["artKey"] as? String ?? ""
-        let track = "\(title)|\(artist)"
-        if !key.isEmpty {
-            if key != artKey, let base64 = o["art"] as? String, let data = Data(base64Encoded: base64),
-               let image = NSImage(data: data) {
-                artwork = image
-                accent = image.notchAccent
-            }
-        } else if track != trackKey || !artKey.isEmpty {
+        let track = ArtworkTrack(title: title, artist: artist, album: album, bundle: bundle)
+        let playerHasArtwork = o["hasArtwork"] as? Bool ?? false
+        let shouldUpdateArtwork = track != artworkTrack || (!playerHasArtwork && hasPlayerArtwork) || o["art"] != nil
+        artworkTrack = track
+        guard shouldUpdateArtwork else { return }
+
+        if let base64 = o["art"] as? String, let data = Data(base64Encoded: base64),
+           let image = NSImage(data: data), image.isValid {
+            hasPlayerArtwork = true
+            artwork = image
+            accent = image.notchAccent
+        } else {
+            hasPlayerArtwork = false
             artwork = nil
             accent = appIcon?.notchAccent ?? .white
-            if !artist.isEmpty { lookUpArtwork(title: title, artist: artist, track: track) }
+            if !track.title.isEmpty, !track.artist.isEmpty { lookUpArtwork(for: track) }
         }
-        artKey = key
-        trackKey = track
     }
 
-    /// Cover art from the public iTunes Search API, for players (Spotify, browsers) that don't
-    /// hand artwork to macOS. Songs only — there's no artist for video, so it's skipped.
-    private func lookUpArtwork(title: String, artist: String, track: String) {
+    /// Use the iTunes catalog only when its track metadata matches the player's.
+    private func lookUpArtwork(for track: ArtworkTrack) {
         if let cached = artCache[track] {
             artwork = cached
             accent = cached.notchAccent
@@ -176,25 +183,44 @@ final class MediaController {
         }
         var components = URLComponents(string: "https://itunes.apple.com/search")!
         components.queryItems = [
-            URLQueryItem(name: "term", value: "\(artist) \(title)"),
+            URLQueryItem(name: "term", value: "\(track.artist) \(track.title) \(track.album)"),
             URLQueryItem(name: "entity", value: "song"),
-            URLQueryItem(name: "limit", value: "5"),
+            URLQueryItem(name: "limit", value: "50"),
         ]
         guard let url = components.url else { return }
         Task {
             guard let search = try? await URLSession.shared.data(from: url),
                   let json = try? JSONSerialization.jsonObject(with: search.0) as? [String: Any],
                   let results = json["results"] as? [[String: Any]], !results.isEmpty else { return }
-            let best = results.first { ($0["trackName"] as? String)?.lowercased() == title.lowercased() } ?? results[0]
-            guard let small = best["artworkUrl100"] as? String,
+            let title = Self.artworkName(track.title)
+            let artist = Self.artworkName(track.artist)
+            let album = Self.artworkName(track.album)
+            let matches = results.filter {
+                Self.artworkName($0["trackName"] as? String ?? "") == title &&
+                Self.artworkName($0["artistName"] as? String ?? "") == artist
+            }
+            let albums = Set(matches.map { Self.artworkName($0["collectionName"] as? String ?? "") })
+            // When the player omits the album, skip ambiguous releases of the same song.
+            let matchingAlbum = album.isEmpty && albums.count == 1 ? albums.first : album
+            guard let matchingAlbum, !matchingAlbum.isEmpty,
+                  let best = matches.first(where: {
+                      Self.artworkName($0["collectionName"] as? String ?? "") == matchingAlbum
+                  }),
+                  let small = best["artworkUrl100"] as? String,
                   let artURL = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
                   let download = try? await URLSession.shared.data(from: artURL),
-                  let image = NSImage(data: download.0) else { return }
+                  let image = NSImage(data: download.0), image.isValid else { return }
             artCache[track] = image
-            guard trackKey == track, artKey.isEmpty else { return }
+            guard artworkTrack == track, !hasPlayerArtwork else { return }
             artwork = image
             accent = image.notchAccent
         }
+    }
+
+    private static func artworkName(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .joined(separator: " ")
     }
 
     // MARK: Commands
@@ -262,7 +288,7 @@ final class MediaController {
 
     function snapshot() {
       const o = { title: '', artist: '', album: '', app: '', bundle: '', playing: false,
-                  duration: 0, elapsed: 0, timestamp: 0, artKey: '' }
+                  duration: 0, elapsed: 0, timestamp: 0, hasArtwork: false }
       let art = null
       const item = R.localNowPlayingItem
       if (!isNil(item)) {
@@ -276,7 +302,7 @@ final class MediaController {
           const ts = info.valueForKey(K + 'Timestamp')
           if (!isNil(ts)) o.timestamp = ts.timeIntervalSince1970
           const data = info.valueForKey(K + 'ArtworkData')
-          if (!isNil(data)) { art = data; o.artKey = o.title + '|' + o.artist + '|' + data.length }
+          if (!isNil(data) && data.length > 0) { art = data; o.hasArtwork = true }
         }
       }
       const path = R.localNowPlayingPlayerPath
@@ -289,20 +315,24 @@ final class MediaController {
     }
 
     ObjC.bindFunction('getppid', ['int', []])
-    let last = '', lastArtKey = null
+    let last = '', lastTrack = '', lastArt = null
     const started = Date.now()
     // Exit after 10 minutes (the app restarts us) or as soon as the app is gone.
     while (Date.now() - started < 10 * 60 * 1000 && $.getppid() !== 1) {
-      let o, art = null
-      try { [o, art] = snapshot() } catch (e) { o = { error: String(e) } }
-      const line = JSON.stringify(o)
-      if (line !== last) {
-        last = line
-        if (o.artKey !== lastArtKey) {
-          lastArtKey = o.artKey
-          if (art) o.art = ObjC.unwrap(art.base64EncodedStringWithOptions(0))
+      try {
+        const [o, art] = snapshot()
+        const track = JSON.stringify([o.bundle, o.title, o.artist, o.album])
+        const artChanged = art ? !lastArt || !art.isEqualToData(lastArt) : lastArt !== null
+        const line = JSON.stringify(o)
+        if (line !== last || artChanged) {
+          if (art && (artChanged || track !== lastTrack)) o.art = ObjC.unwrap(art.base64EncodedStringWithOptions(0))
+          last = line
+          lastTrack = track
+          lastArt = art
+          out.writeData($(JSON.stringify(o) + '\\n').dataUsingEncoding($.NSUTF8StringEncoding))
         }
-        out.writeData($(JSON.stringify(o) + '\\n').dataUsingEncoding($.NSUTF8StringEncoding))
+      } catch (e) {
+        // A transient MediaRemote read failure leaves the last valid snapshot in place.
       }
       delay(0.5)
     }

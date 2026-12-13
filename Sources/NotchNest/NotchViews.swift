@@ -169,6 +169,7 @@ struct OpenNotchView: View {
                 case .nook: NookView(vm: vm)
                 case .tray: TrayView(vm: vm)
                 case .tasks: TasksView(tasks: vm.tasks, openSettings: vm.openSettings)
+                case .notes: NotesView(requestKeyboard: vm.requestKeyboard, close: vm.close)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -192,6 +193,7 @@ struct OpenNotchView: View {
             TabButton(icon: "tray.full.fill", title: "Tray", selected: vm.tab == .tray,
                       badge: vm.tray.items.count) { vm.select(.tray) }
             TabButton(icon: "checklist", title: "Tasks", selected: vm.tab == .tasks) { vm.select(.tasks) }
+            TabButton(icon: "note.text", title: "Notes", selected: vm.tab == .notes) { vm.select(.notes) }
             if vm.tab == .tray {
                 TrayModeSwitch(vm: vm).padding(.leading, 8).transition(.opacity)
             }
