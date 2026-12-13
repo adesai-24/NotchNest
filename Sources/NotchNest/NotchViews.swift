@@ -129,8 +129,8 @@ struct NotchRootView: View {
                 .padding(.top, top)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { vm.statusCardSize = $0 }
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topTrailing)))
-        } else if vm.usageCardShown {
-            UsageCard(vm: vm)
+        } else if let kind = vm.activeUsageCard {
+            UsageCard(vm: vm, kind: kind)
                 .padding(.top, top)
                 .padding(.trailing, 30)
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topTrailing)))

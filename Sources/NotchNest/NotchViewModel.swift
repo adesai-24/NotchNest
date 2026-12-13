@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+enum UsageCardKind { case claude, codex }
+
 enum NotchTab: String, CaseIterable { case nook, tray, tasks, notes }
 
 enum TrayMode { case files, clipboard }
@@ -136,7 +138,7 @@ final class NotchViewModel {
     @ObservationIgnored var statusCardSize: CGSize = .zero
     var statusCardShown = false
     var timerCardShown = false
-    var usageCardShown = false
+    var activeUsageCard: UsageCardKind?
     var downloadNotice: DownloadNotice?
     var timerAlert: TimerAlert?
     var claudeDone: ClaudeFinished?
@@ -473,7 +475,7 @@ final class NotchViewModel {
             composingEvent = false
             statusCardShown = false
             timerCardShown = false
-            usageCardShown = false
+            activeUsageCard = nil
         } completion: {
             if self.closedAt == closingTime { self.isClosing = false }
         }
@@ -501,7 +503,7 @@ final class NotchViewModel {
             statusCardShown.toggle()
             if statusCardShown {
                 timerCardShown = false
-                usageCardShown = false
+                activeUsageCard = nil
             }
         }
         stats.setActive(statusCardShown)
@@ -515,23 +517,31 @@ final class NotchViewModel {
             timerCardShown.toggle()
             if timerCardShown {
                 statusCardShown = false
-                usageCardShown = false
+                activeUsageCard = nil
             }
         }
         if timerCardShown { stats.setActive(false) }
     }
 
-    func toggleUsageCard(refreshGemini: Bool = true) {
-        planUsage.reload()
-        // The Gemini read is invisible, so it can just happen when the card opens.
-        if refreshGemini && gemini.isStale && !usageCardShown { gemini.refresh() }
+    func toggleUsageCard(_ kind: UsageCardKind = .claude) {
+        let opening = activeUsageCard != kind
+        if opening {
+            switch kind {
+            case .claude:
+                planUsage.reload()
+                if gemini.isStale { gemini.refresh() }
+            case .codex:
+                CodexUsage.shared.refresh()
+            }
+        }
         withAnimation(.smooth(duration: 0.2)) {
-            usageCardShown.toggle()
-            if usageCardShown {
+            activeUsageCard = opening ? kind : nil
+            if opening {
                 statusCardShown = false
                 timerCardShown = false
             }
         }
+        if opening { stats.setActive(false) }
     }
 
     // MARK: Quick-add event

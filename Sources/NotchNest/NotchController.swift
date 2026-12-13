@@ -184,7 +184,7 @@ final class NotchController {
             let card = CGRect(x: right - cardSize.width, y: top - cardSize.height,
                               width: cardSize.width, height: cardSize.height)
             hovering = hovering || card.insetBy(dx: -4, dy: -4).contains(mouse)
-        } else if vm.isOpen && (vm.timerCardShown || vm.usageCardShown) {
+        } else if vm.isOpen && (vm.timerCardShown || vm.activeUsageCard != nil) {
             hovering = hovering || CGRect(x: shape.minX, y: shape.minY - Self.cardReach,
                                      width: shape.width, height: Self.cardReach + 1).contains(mouse)
         }

@@ -11,11 +11,12 @@ final class CodexUsage {
 
     private(set) var rows: [Row] = []
     private(set) var message = "Reading Codex usage…"
-    private var loading = false
+    private(set) var updatedAt: Date?
+    private(set) var loading = false
     private var nextRead = Date.distantPast
 
-    func refresh() {
-        guard !loading, Date() >= nextRead else { return }
+    func refresh(force: Bool = false) {
+        guard !loading, force || Date() >= nextRead else { return }
         let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex")
         let paths: [String?] = [app?.appendingPathComponent("Contents/Resources/codex").path,
                      "/Applications/Codex.app/Contents/Resources/codex",
@@ -29,11 +30,13 @@ final class CodexUsage {
             defer { loading = false }
             do {
                 rows = try await Task.detached { try Self.read(path: path) }.value
+                updatedAt = .now
                 message = rows.isEmpty ? "Codex reported no usage limits." : ""
                 nextRead = Date().addingTimeInterval(60)
             } catch {
                 rows = []
-                message = "Usage unavailable. Check that Codex is signed in, or click the icon for the dashboard."
+                updatedAt = nil
+                message = "Usage unavailable. Check that Codex is signed in, or open the usage dashboard."
                 nextRead = Date().addingTimeInterval(10)
             }
         }
@@ -97,13 +100,15 @@ final class CodexUsage {
                 let minutes = window["windowDurationMins"] as? Int ?? 0
                 let label: String
                 switch minutes {
-                case 10080: label = "Weekly"
+                case 10080: label = "This week"
+                case 300: label = "Current session"
                 case 0: label = key.capitalized
                 case let m where m % 60 == 0: label = "\(m / 60)-hour"
                 default: label = "\(minutes)-minute"
                 }
                 let resets = (window["resetsAt"] as? Double).map { Date(timeIntervalSince1970: $0) }
-                rows.append(.window(title: "\(name) · \(label)", used: min(max(used, 0), 100), resets: resets))
+                let title = id == "codex" ? label : "\(name) · \(label)"
+                rows.append(.window(title: title, used: min(max(used, 0), 100), resets: resets))
             }
             if let credits = bucket["credits"] as? [String: Any] {
                 if credits["unlimited"] as? Bool == true { rows.append(.detail("Unlimited credits")) }

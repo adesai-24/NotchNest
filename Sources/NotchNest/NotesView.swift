@@ -48,8 +48,17 @@ struct NotesView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
 
+                Text("Saved notes")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                if notes.isEmpty {
+                    Text("No saved notes")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(notes) { note in
                             Button {
                                 selection = note.id

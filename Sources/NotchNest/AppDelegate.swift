@@ -158,11 +158,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 print("--- the ✨ button itself")
                 vm.isOpen = true
-                vm.usageCardShown = false
+                vm.activeUsageCard = nil
                 UsageIconButton(kind: .gemini, claude: vm.claude, vm: vm).pressForTest()
                 try? await Task.sleep(for: .seconds(1))
-                print("✨: \(vm.usageCardShown ? "showed the notch card" : "opened the Gemini app")")
-                vm.usageCardShown = false
+                print("✨: \(vm.activeUsageCard != nil ? "showed the notch card" : "opened the Gemini app")")
+                vm.activeUsageCard = nil
                 vm.isOpen = false
                 exit(0)
             }

@@ -81,9 +81,9 @@ enum Snapshot {
         vm.planUsage.reload()
         vm.gemini.refresh()
         try? await Task.sleep(for: .seconds(6))
-        vm.usageCardShown = true
+        vm.activeUsageCard = .claude
         render(vm, name: "open-usage-card", to: directory)
-        vm.usageCardShown = false
+        vm.activeUsageCard = nil
         vm.isOpen = false
 
         // An external monitor: the pill in its menu bar.

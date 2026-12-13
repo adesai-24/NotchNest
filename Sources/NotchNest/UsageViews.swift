@@ -125,7 +125,6 @@ struct UsageIconButton: View {
     var vm: NotchViewModel?
     
     @State private var hovering = false
-    @State private var showingCodex = false
 
     var body: some View {
         Button { press() } label: {
@@ -136,33 +135,8 @@ struct UsageIconButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .onHover { inside in
-            hovering = inside
-            if kind == .codex {
-                showingCodex = inside
-                if inside { CodexUsage.shared.refresh() }
-            }
-        }
-        .popover(isPresented: $showingCodex, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Codex usage").font(.headline)
-                ForEach(Array(CodexUsage.shared.rows.enumerated()), id: \.offset) { _, row in
-                    switch row {
-                    case let .window(title, used, resets):
-                        UsageProgressRow(title: title, used: used, resets: resets, now: .now)
-                    case let .detail(text):
-                        Text(text).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                if !CodexUsage.shared.message.isEmpty {
-                    Text(CodexUsage.shared.message).foregroundStyle(.secondary)
-                }
-            }
-            .padding(12)
-            .frame(width: 280, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .help(help)
+        .onHover { hovering = $0 }
+        .help(kind == .codex ? "" : help)
         .accessibilityLabel(help)
     }
 
@@ -185,7 +159,7 @@ struct UsageIconButton: View {
 
     private func press() {
         if kind == .codex {
-            UsagePages.openCodex()
+            vm?.toggleUsageCard(.codex)
         } else if kind == .claude, Prefs.bool(Prefs.usageInAppWindow) {
             UsagePages.openClaude()
         } else if kind == .gemini, Prefs.bool(Prefs.geminiOpensApp) {
@@ -209,21 +183,25 @@ struct UsageIconButton: View {
     }
 }
 
-/// Claude's and Gemini's usage in the notch: no app switching to read them. Claude's come from the
-/// Claude app's own file on this Mac; Gemini's are read from its Usage limits screen on request and
-/// kept here afterwards.
+/// Usage cards shown inside the notch.
 struct UsageCard: View {
     let vm: NotchViewModel
+    let kind: UsageCardKind
     @AppStorage(Prefs.geminiUsage) private var geminiEnabled = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 8) {
-                claude(now: context.date)
-                if geminiEnabled {
-                    Divider().overlay(Color.white.opacity(0.08))
-                    gemini(now: context.date)
+                switch kind {
+                case .claude:
+                    claude(now: context.date)
+                    if geminiEnabled {
+                        Divider().overlay(Color.white.opacity(0.08))
+                        gemini(now: context.date)
+                    }
+                case .codex:
+                    codex(now: context.date)
                 }
             }
         }
@@ -239,11 +217,7 @@ struct UsageCard: View {
 
     @ViewBuilder private func claude(now: Date) -> some View {
         let best = UsagePages.best(file: vm.planUsage.latest, statusLine: vm.claude.usage)
-        HStack(spacing: 5) {
-            Image(systemName: "sparkle").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.claude)
-            Text("Claude").font(.system(size: 11, weight: .semibold)).fixedSize()
-            if let best { Text("· \(age(best.at, now: now))").font(.system(size: 9)).foregroundStyle(.secondary) }
-            Spacer()
+        usageHeader("Claude", icon: "sparkle", tint: .claude, at: best?.at, now: now) {
             refreshButton(help: "Re-read Claude's numbers (it writes them every 15 minutes)") {
                 vm.planUsage.reload()
                 let at = UsagePages.best(file: vm.planUsage.latest, statusLine: vm.claude.usage)?.at
@@ -262,6 +236,44 @@ struct UsageCard: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    // MARK: Codex
+
+    @ViewBuilder private func codex(now: Date) -> some View {
+        let usage = CodexUsage.shared
+        usageHeader("Codex", icon: "chevron.left.forwardslash.chevron.right", tint: Color(white: 0.9),
+                    at: usage.updatedAt, now: now) {
+            refreshButton(help: "Refresh Codex usage") { usage.refresh(force: true) }
+                .disabled(usage.loading)
+            link("chatgpt.com", action: UsagePages.openCodex)
+        }
+        ViewThatFits(in: .vertical) {
+            codexRows(usage, now: now)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView { codexRows(usage, now: now) }
+        }
+        .frame(maxHeight: 176)
+    }
+
+    private func codexRows(_ usage: CodexUsage, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(usage.rows.enumerated()), id: \.offset) { _, row in
+                switch row {
+                case let .window(title, used, resets):
+                    UsageProgressRow(title: title, used: used, resets: resets, now: now)
+                case let .detail(text):
+                    Text(text).font(.system(size: 9)).foregroundStyle(.secondary)
+                }
+            }
+            if !usage.message.isEmpty {
+                Text(usage.message)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Gemini
@@ -294,6 +306,17 @@ struct UsageCard: View {
     }
 
     // MARK: Pieces
+
+    private func usageHeader<Actions: View>(_ title: String, icon: String, tint: Color, at: Date?,
+                                            now: Date, @ViewBuilder actions: () -> Actions) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 10, weight: .bold)).foregroundStyle(tint)
+            Text(title).font(.system(size: 11, weight: .semibold)).fixedSize()
+            if let at { Text("· \(age(at, now: now))").font(.system(size: 9)).foregroundStyle(.secondary) }
+            Spacer()
+            actions()
+        }
+    }
 
     private func refreshButton(help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
