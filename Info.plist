@@ -15,13 +15,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.20</string>
+	<string>0.2.21</string>
 	<key>CFBundleVersion</key>
-	<string>24</string>
+	<string>25</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>NotchNest asks Spotify for the artwork of the track you are playing.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>NotchNest shows your Apple Calendar events in the notch.</string>
 	<key>NSCalendarsUsageDescription</key>

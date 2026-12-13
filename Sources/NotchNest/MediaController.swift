@@ -34,6 +34,7 @@ final class MediaController {
 
     @ObservationIgnored private var hasPlayerArtwork = false
     @ObservationIgnored private var artworkTrack: ArtworkTrack?
+    @ObservationIgnored private var artworkLookup: Task<Void, Never>?
     @ObservationIgnored private var artCache: [ArtworkTrack: NSImage] = [:]
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var buffer = Data()
@@ -65,6 +66,7 @@ final class MediaController {
 
     func stop() {
         stopped = true
+        artworkLookup?.cancel()
         process?.terminate()
         process = nil
     }
@@ -160,6 +162,7 @@ final class MediaController {
         let shouldUpdateArtwork = track != artworkTrack || (!playerHasArtwork && hasPlayerArtwork) || o["art"] != nil
         artworkTrack = track
         guard shouldUpdateArtwork else { return }
+        artworkLookup?.cancel()
 
         if let base64 = o["art"] as? String, let data = Data(base64Encoded: base64),
            let image = NSImage(data: data), image.isValid {
@@ -170,51 +173,117 @@ final class MediaController {
             hasPlayerArtwork = false
             artwork = nil
             accent = appIcon?.notchAccent ?? .white
-            if !track.title.isEmpty, !track.artist.isEmpty { lookUpArtwork(for: track) }
+            if !track.title.isEmpty, !track.artist.isEmpty {
+                artworkLookup = Task { await lookUpArtwork(for: track) }
+            }
         }
     }
 
-    /// Use the iTunes catalog only when its track metadata matches the player's.
-    private func lookUpArtwork(for track: ArtworkTrack) {
-        if let cached = artCache[track] {
-            artwork = cached
-            accent = cached.notchAccent
+    private func lookUpArtwork(for track: ArtworkTrack) async {
+        if track.bundle == "com.spotify.client",
+           let url = await spotifyArtworkURL(for: track),
+           !Task.isCancelled,
+           let image = await downloadArtwork(from: url) {
+            setFallbackArtwork(image, for: track)
             return
         }
+        guard !Task.isCancelled else { return }
+
+        if let cached = artCache[track] {
+            setFallbackArtwork(cached, for: track)
+        } else if let url = await catalogArtworkURL(for: track),
+                  !Task.isCancelled,
+                  let image = await downloadArtwork(from: url) {
+            artCache[track] = image
+            setFallbackArtwork(image, for: track)
+        }
+    }
+
+    private func setFallbackArtwork(_ image: NSImage, for track: ArtworkTrack) {
+        guard !Task.isCancelled, artworkTrack == track, !hasPlayerArtwork else { return }
+        artwork = image
+        accent = image.notchAccent
+    }
+
+    private func downloadArtwork(from url: URL) async -> NSImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let image = NSImage(data: data), image.isValid else { return nil }
+        return image
+    }
+
+    private func spotifyArtworkURL(for track: ArtworkTrack) async -> URL? {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: track.bundle).isEmpty else { return nil }
+        let fields = await Task.detached(priority: .utility) { Self.readSpotifyArtwork() }.value
+        // MediaRemote and Spotify are sampled separately. Only accept the URL for the same track.
+        guard fields.count == 4,
+              Self.artworkName(fields[0]) == Self.artworkName(track.title),
+              Self.artworkName(fields[1]) == Self.artworkName(track.artist),
+              track.album.isEmpty || Self.artworkName(fields[2]) == Self.artworkName(track.album),
+              let url = URL(string: fields[3]), url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    private nonisolated static func readSpotifyArtwork() -> [String] {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", """
+            if application id "com.spotify.client" is not running then return ""
+            with timeout of 5 seconds
+                tell application id "com.spotify.client"
+                    set firstID to id of current track
+                    tell current track
+                        set trackName to name
+                        set trackArtist to artist
+                        set trackAlbum to album
+                        set coverURL to artwork url
+                    end tell
+                    if coverURL is missing value then return ""
+                    if firstID is not (id of current track) then return ""
+                    return trackName & linefeed & trackArtist & linefeed & trackAlbum & linefeed & coverURL
+                end tell
+            end timeout
+            """]
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return [] }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return [] }
+        return String(decoding: data, as: UTF8.self)
+            .trimmingCharacters(in: .newlines)
+            .components(separatedBy: .newlines)
+    }
+
+    /// Use the iTunes catalog only when its track metadata matches the player's.
+    private func catalogArtworkURL(for track: ArtworkTrack) async -> URL? {
         var components = URLComponents(string: "https://itunes.apple.com/search")!
         components.queryItems = [
             URLQueryItem(name: "term", value: "\(track.artist) \(track.title) \(track.album)"),
             URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "50"),
         ]
-        guard let url = components.url else { return }
-        Task {
-            guard let search = try? await URLSession.shared.data(from: url),
-                  let json = try? JSONSerialization.jsonObject(with: search.0) as? [String: Any],
-                  let results = json["results"] as? [[String: Any]], !results.isEmpty else { return }
-            let title = Self.artworkName(track.title)
-            let artist = Self.artworkName(track.artist)
-            let album = Self.artworkName(track.album)
-            let matches = results.filter {
-                Self.artworkName($0["trackName"] as? String ?? "") == title &&
-                Self.artworkName($0["artistName"] as? String ?? "") == artist
-            }
-            let albums = Set(matches.map { Self.artworkName($0["collectionName"] as? String ?? "") })
-            // When the player omits the album, skip ambiguous releases of the same song.
-            let matchingAlbum = album.isEmpty && albums.count == 1 ? albums.first : album
-            guard let matchingAlbum, !matchingAlbum.isEmpty,
-                  let best = matches.first(where: {
-                      Self.artworkName($0["collectionName"] as? String ?? "") == matchingAlbum
-                  }),
-                  let small = best["artworkUrl100"] as? String,
-                  let artURL = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb")),
-                  let download = try? await URLSession.shared.data(from: artURL),
-                  let image = NSImage(data: download.0), image.isValid else { return }
-            artCache[track] = image
-            guard artworkTrack == track, !hasPlayerArtwork else { return }
-            artwork = image
-            accent = image.notchAccent
+        guard let url = components.url else { return nil }
+        guard let search = try? await URLSession.shared.data(from: url),
+              let json = try? JSONSerialization.jsonObject(with: search.0) as? [String: Any],
+              let results = json["results"] as? [[String: Any]], !results.isEmpty else { return nil }
+        let title = Self.artworkName(track.title)
+        let artist = Self.artworkName(track.artist)
+        let album = Self.artworkName(track.album)
+        let matches = results.filter {
+            Self.artworkName($0["trackName"] as? String ?? "") == title &&
+            Self.artworkName($0["artistName"] as? String ?? "") == artist
         }
+        let albums = Set(matches.map { Self.artworkName($0["collectionName"] as? String ?? "") })
+        // When the player omits the album, skip ambiguous releases of the same song.
+        let matchingAlbum = album.isEmpty && albums.count == 1 ? albums.first : album
+        guard let matchingAlbum, !matchingAlbum.isEmpty,
+              let best = matches.first(where: {
+                  Self.artworkName($0["collectionName"] as? String ?? "") == matchingAlbum
+              }),
+              let small = best["artworkUrl100"] as? String else { return nil }
+        return URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb"))
     }
 
     private static func artworkName(_ value: String) -> String {

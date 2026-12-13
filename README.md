@@ -88,6 +88,7 @@ All of these are optional. Say no and that one feature just won't work.
 | macOS asks… | Used for |
 |---|---|
 | **Location** | Showing the weather next to the battery. Prefer not to? Type your city in Settings → General → Weather. |
+| **Automation → Spotify** | Reading the current track’s artwork URL when macOS Now Playing supplies no cover. |
 | **Camera** | The **Mirror** tile, only when you click it. |
 | **Calendars** | Only if you turn on Apple Calendar: showing its events in the notch. |
 | **Reminders** | Only if you turn on Apple Reminders: showing, ticking off and adding reminders in the Tasks tab. |
