@@ -187,6 +187,8 @@ struct UsageIconButton: View {
 struct UsageCard: View {
     let vm: NotchViewModel
     let kind: UsageCardKind
+    private static let codexRowsMaxHeight: CGFloat = 176
+    @State private var codexRowsHeight: CGFloat = 0
     @AppStorage(Prefs.geminiUsage) private var geminiEnabled = false
 
     var body: some View {
@@ -248,12 +250,12 @@ struct UsageCard: View {
                 .disabled(usage.loading)
             link("chatgpt.com", action: UsagePages.openCodex)
         }
-        ViewThatFits(in: .vertical) {
+        ScrollView {
             codexRows(usage, now: now)
-                .fixedSize(horizontal: false, vertical: true)
-            ScrollView { codexRows(usage, now: now) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { codexRowsHeight = $0 }
         }
-        .frame(maxHeight: 176)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(codexRowsHeight, Self.codexRowsMaxHeight))
     }
 
     private func codexRows(_ usage: CodexUsage, now: Date) -> some View {
