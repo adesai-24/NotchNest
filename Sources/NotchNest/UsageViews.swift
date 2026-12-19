@@ -35,7 +35,6 @@ enum UsagePages {
     static var hasGeminiApp: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: geminiBundle) != nil }
     /// Says what happened, through the notch's toast.
     static var announce: (String) -> Void = { _ in }
-    private static var askedForTrust = false
 
     /// Where the notch's Claude numbers come from: the Claude app's own file, or Claude Code's
     /// status line when that's fresher (it also knows the reset times).
@@ -86,9 +85,8 @@ enum UsagePages {
     private static func inAppWindow(bundleID: String, names: [String], appName: String) -> Bool {
         guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil else { return false }
         guard AppAutomation.isTrusted else {
-            // Ask once per launch, then fall back to the usage page for this click.
-            if !askedForTrust {
-                askedForTrust = true
+            // Remember the automatic prompt across launches. Settings can still ask explicitly.
+            if !Prefs.bool(Prefs.accessibilityPromptShown) {
                 AppAutomation.requestTrust()
                 announce("Allow Accessibility to open usage inside \(appName)")
                 ActivityLog.note("usage window needs Accessibility permission")

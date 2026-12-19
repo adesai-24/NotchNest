@@ -18,6 +18,8 @@ enum AppAutomation {
 
     /// Shows macOS's "allow Accessibility" prompt. The user still flips the switch themselves.
     static func requestTrust() {
+        guard !isTrusted else { return }
+        UserDefaults.standard.set(true, forKey: Prefs.accessibilityPromptShown)
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
     }

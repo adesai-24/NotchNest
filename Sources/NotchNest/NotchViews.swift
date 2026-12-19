@@ -198,6 +198,7 @@ struct OpenNotchView: View {
                 TrayModeSwitch(vm: vm).padding(.leading, 8).transition(.opacity)
             }
             Spacer()
+            if vm.battery.hasBattery { LowPowerModeButton(battery: vm.battery) }
             if claudeUsageButton { UsageIconButton(kind: .claude, claude: vm.claude, vm: vm) }
             if geminiEnabled { UsageIconButton(kind: .gemini, claude: vm.claude, vm: vm) }
             if codexEnabled { UsageIconButton(kind: .codex, claude: vm.claude, vm: vm) }
@@ -275,30 +276,46 @@ struct StatusButton: View {
     }
 }
 
+private struct LowPowerModeButton: View {
+    let battery: BatteryMonitor
+    @State private var enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+    var body: some View {
+        Button {
+            battery.setLowPowerMode(!ProcessInfo.processInfo.isLowPowerModeEnabled)
+        } label: {
+            Image(systemName: enabled ? "leaf.fill" : "leaf")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(enabled ? Color.yellow : Color.secondary)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Color.yellow.opacity(enabled ? 0.15 : 0)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(battery.changingPowerMode)
+        .help(enabled ? "Turn Low Power Mode Off" : "Turn Low Power Mode On")
+        .accessibilityLabel("Low Power Mode")
+        .accessibilityValue(enabled ? "On" : "Off")
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in refresh() }
+        .onChange(of: battery.changingPowerMode) { _, changing in
+            if !changing { refresh() }
+        }
+    }
+
+    private func refresh() {
+        enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+}
+
 struct StatusCard: View {
     let vm: NotchViewModel
     @AppStorage(Prefs.weather) private var weatherEnabled = true
-
-    @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         let stats = vm.stats
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
-            if vm.battery.hasBattery {
-                Button(lowPowerMode ? "Turn Low Power Mode Off" : "Turn Low Power Mode On") {
-                    vm.battery.setLowPowerMode(!lowPowerMode)
-                }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .font(.caption)
-                    .disabled(vm.battery.changingPowerMode)
-                    .help(vm.battery.pluggedIn ? "Change the power adapter setting" : "Change the battery power setting")
-                    .onAppear { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
-                    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-                        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
-                    }
-            }
             KeepAwakeRow(keepAwake: vm.keepAwake)
             Divider().overlay(Color.white.opacity(0.08))
             if weatherEnabled {

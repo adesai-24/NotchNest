@@ -11,20 +11,44 @@ struct SettingsView: View {
     let apple: AppleEventKit
     let tasks: TasksService
 
+    private enum Pane: String, CaseIterable {
+        case general = "General"
+        case appearance = "Appearance"
+        case apple = "Apple"
+        case google = "Google"
+        case aiTools = "AI Tools"
+    }
+
+    @State private var pane = Pane.general
+
     var body: some View {
-        TabView {
-            GeneralSettings(weather: weather, updater: updater)
-                .tabItem { Label("General", systemImage: "gearshape") }
-            AppearanceSettings()
-                .tabItem { Label("Appearance", systemImage: "paintbrush") }
-            AppleSettings(apple: apple, calendar: calendar, tasks: tasks)
-                .tabItem { Label("Apple", systemImage: "applelogo") }
-            GoogleSettings(auth: auth, calendar: calendar, tasks: tasks)
-                .tabItem { Label("Google", systemImage: "person.crop.circle") }
-            ClaudeSettings(claude: claude)
-                .tabItem { Label("AI Tools", systemImage: "sparkle") }
+        VStack(spacing: 0) {
+            Picker("Settings section", selection: $pane) {
+                ForEach(Pane.allCases, id: \.self) { section in
+                    Text(section.rawValue).tag(section)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.vertical, 10)
+
+            Group {
+                switch pane {
+                case .general:
+                    GeneralSettings(weather: weather, updater: updater)
+                case .appearance:
+                    AppearanceSettings()
+                case .apple:
+                    AppleSettings(apple: apple, calendar: calendar, tasks: tasks)
+                case .google:
+                    GoogleSettings(auth: auth, calendar: calendar, tasks: tasks)
+                case .aiTools:
+                    ClaudeSettings(claude: claude)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 10)
         .frame(width: 560, height: 620)
     }
 }

@@ -63,6 +63,8 @@ final class AppleEventKit {
 
     /// Asks macOS for access; the prompt only appears the first time.
     func requestCalendarAccess() async -> Bool {
+        refreshStatus()
+        if eventsStatus == .fullAccess { return true }
         let granted = (try? await store.requestFullAccessToEvents()) ?? false
         ActivityLog.note("apple calendar access: \(granted)")
         if granted { store = EKEventStore() }
@@ -71,6 +73,8 @@ final class AppleEventKit {
     }
 
     func requestRemindersAccess() async -> Bool {
+        refreshStatus()
+        if remindersStatus == .fullAccess { return true }
         let granted = (try? await store.requestFullAccessToReminders()) ?? false
         ActivityLog.note("apple reminders access: \(granted)")
         if granted { store = EKEventStore() }

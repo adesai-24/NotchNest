@@ -73,6 +73,7 @@ enum Prefs {
     static let codexUsage = "codexUsage"
     static let claudeUsageButton = "claudeUsageButton"
     static let claudeUsageInApp = "claudeUsageInApp"
+    static let accessibilityPromptShown = "accessibilityPromptShown"
     static let usageInAppWindow = "usageInAppWindow"
     static let appleCalendar = "appleCalendar"
     static let appleReminders = "appleReminders"
