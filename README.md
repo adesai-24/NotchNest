@@ -134,7 +134,7 @@ To check yourself: **Settings → General → Check for Updates…**
 | Using Claude Code? | Settings → **Claude & Gemini** → **Connect**. When Claude needs permission, the notch shows **Allow / Deny**; when it finishes, the notch tells you. |
 | Pick a Reminders list | In the Tasks tab, click the list name: Google Tasks lists and Reminders lists are both there |
 | Check your AI usage | Click **✦** or **✨** in the notch: Claude's and Gemini's session and weekly bars appear right there. Claude's come from the Claude app's own data (it refreshes every 15 min). Gemini's are read from its Usage limits screen while Gemini stays in the background, so nothing appears on screen — it just has to be running. |
-| More than one screen | Settings → General → **Displays**: keep the notch on your MacBook, on your main monitor, or have it follow your pointer. Screens without a notch get a small black one in the menu bar. |
+| More than one screen | Settings → Appearance → **Show on**: use your MacBook, main monitor, display under the pointer, or all connected displays. Screens without a notch get a small black one in the menu bar. |
 
 Every feature can be switched off in **Settings → General**.
 
@@ -151,7 +151,7 @@ Every feature can be switched off in **Settings → General**.
 | **No weather** | Allow Location when asked, or type your city in Settings → General → Weather. |
 | **Calendar is empty** | Sign in under Settings → Google, and make sure your calendars are ticked under *Calendars shown in the notch*. |
 | **The notch won't open** | Right-click the notch → Quit, then open NotchNest from Applications again. |
-| **I can't find it on my external monitor** | By default it stays on the MacBook's screen. Settings → General → Displays → *The display the pointer is on*. |
+| **I can't find it on my external monitor** | By default it stays on the MacBook's screen. Settings → Appearance → Show on → *All connected displays*. |
 | **Claude Code still asks in the terminal** | That's expected when the terminal is already in front, or after the wait time in Settings → Claude Code. After clicking Connect, start a new Claude Code session. |
 
 **Uninstalling:** right-click the notch → **Quit NotchNest**, then drag NotchNest from Applications to the Trash.

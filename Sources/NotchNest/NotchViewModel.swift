@@ -36,12 +36,15 @@ enum DisplayMode: String, CaseIterable {
     case primary
     /// Whichever display the pointer is on; the notch moves over when you go there.
     case pointer
+    /// Keep a notch available on every connected display.
+    case all
 
     var title: String {
         switch self {
         case .notch: return "Built-in notch"
         case .primary: return "Main display"
         case .pointer: return "Display under pointer"
+        case .all: return "All connected displays"
         }
     }
 
@@ -64,7 +67,11 @@ struct NotchGeometry: Equatable {
             return NotchGeometry(notchSize: CGSize(width: 185, height: 32), notchMidX: 756, screenTop: 982,
                                  hasNotch: false, screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982))
         }
-        return make(frame: screen.frame, visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top,
+        return on(screen)
+    }
+
+    static func on(_ screen: NSScreen) -> NotchGeometry {
+        make(frame: screen.frame, visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top,
                     leftArea: screen.auxiliaryTopLeftArea, rightArea: screen.auxiliaryTopRightArea)
     }
 
@@ -74,7 +81,7 @@ struct NotchGeometry: Equatable {
         switch mode {
         case .notch: return notched ?? screens.first
         case .primary: return screens.first
-        case .pointer: return screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(mouse) } ?? notched ?? screens.first
+        case .pointer, .all: return screens.first { $0.frame.insetBy(dx: 0, dy: -1).contains(mouse) } ?? notched ?? screens.first
         }
     }
 

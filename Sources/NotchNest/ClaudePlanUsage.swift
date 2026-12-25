@@ -31,9 +31,10 @@ final class ClaudePlanUsage {
     }
 
     func reload() {
-        guard let sample = Self.read() else { return }
-        if sample != latest {
-            latest = sample
+        let sample = Self.read()
+        guard sample != latest else { return }
+        latest = sample
+        if let sample {
             ActivityLog.note("claude plan usage: session \(Int(sample.session))%, week \(Int(sample.week))%")
         }
     }

@@ -69,6 +69,9 @@ final class NotchController {
     private var gestureY: CGFloat = 0
     private var gestureFired = false
     private var displayMode = DisplayMode.current
+    private var additionalPanels: [NSNumber: NotchPanel] = [:]
+    private var spaceGestureMonitors: [Any] = []
+    private var spaceTransitionEnds = Date.distantPast
 
     init(vm: NotchViewModel) {
         self.vm = vm
@@ -95,6 +98,7 @@ final class NotchController {
     func start() {
         place()
         panel.orderFrontRegardless()
+        installSpaceGestureMonitors()
 
         let timer = Timer(timeInterval: 1.0 / 40, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -108,6 +112,9 @@ final class NotchController {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.place() } }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.hideDuringSpaceTransition(for: 0.35) } }
         // Settings → "Show the notch on" takes effect straight away.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -142,22 +149,112 @@ final class NotchController {
         }
     }
 
+    private func installSpaceGestureMonitors() {
+        let mask: NSEvent.EventTypeMask = [.swipe, .gesture, .endGesture]
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.handleSpaceGesture(event) }
+        }) { spaceGestureMonitors.append(monitor) }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.handleSpaceGesture(event) }
+            return event
+        }) { spaceGestureMonitors.append(monitor) }
+    }
+
+    private func handleSpaceGesture(_ event: NSEvent) {
+        if event.type == .swipe, abs(event.deltaX) > abs(event.deltaY) {
+            hideDuringSpaceTransition(for: 0.45)
+        } else if event.type == .gesture, event.touches(matching: .touching, in: nil).count >= 3 {
+            hideDuringSpaceTransition(for: 0.55)
+        } else if event.type == .endGesture, spaceTransitionEnds > .now {
+            hideDuringSpaceTransition(for: 0.35)
+        }
+    }
+
+    private func hideDuringSpaceTransition(for delay: TimeInterval) {
+        spaceTransitionEnds = max(spaceTransitionEnds, Date().addingTimeInterval(delay))
+        panel.alphaValue = 0
+        panel.ignoresMouseEvents = true
+        for extra in additionalPanels.values {
+            extra.alphaValue = 0
+            extra.ignoresMouseEvents = true
+        }
+        pasteKey?.isEnabled = false
+        selectAllKey?.isEnabled = false
+        copyKey?.isEnabled = false
+        deleteKey?.isEnabled = false
+        commandDeleteKey?.isEnabled = false
+        hoverSince = nil
+        leftSince = nil
+    }
+
+    private func updateAdditionalPanels() {
+        let screens = displayMode == .all
+            ? NSScreen.screens.filter { $0.frame != vm.geometry.screenFrame }
+            : []
+        let displayIDs = Set(screens.compactMap(displayID))
+        for id in Array(additionalPanels.keys) where !displayIDs.contains(id) {
+            additionalPanels.removeValue(forKey: id)?.orderOut(nil)
+        }
+        for screen in screens {
+            guard let id = displayID(screen) else { continue }
+            let geo = NotchGeometry.on(screen)
+            let size = CGSize(width: geo.notchSize.width + NotchViewModel.closedFlare * 2,
+                              height: geo.notchSize.height)
+            let frame = CGRect(x: geo.notchMidX - size.width / 2, y: geo.screenTop - size.height,
+                               width: size.width, height: size.height)
+            if let extra = additionalPanels[id], extra.frame == frame { continue }
+            additionalPanels[id]?.orderOut(nil)
+            let extra = NotchPanel(contentRect: frame)
+            let shape = NotchShape(size: size, topRadius: NotchViewModel.closedFlare, bottomRadius: 10)
+            let host = FirstMouseHostingView(rootView: Color.black.clipShape(shape)
+                .contentShape(shape)
+                .onTapGesture { [weak self] in
+                    guard let self else { return }
+                    self.place()
+                    self.vm.open()
+                })
+            host.sizingOptions = []
+            extra.contentView = host
+            extra.alphaValue = panel.alphaValue
+            extra.ignoresMouseEvents = panel.alphaValue == 0
+            additionalPanels[id] = extra
+            extra.orderFrontRegardless()
+        }
+    }
+
+    private func displayID(_ screen: NSScreen) -> NSNumber? {
+        screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+    }
+
     private func place() {
         let geo = NotchGeometry.current()
         if geo != vm.geometry {
             vm.geometry = geo
             ActivityLog.note("notch on \(geo.hasNotch ? "the notched" : "a notchless") screen at \(Int(geo.screenFrame.minX)),\(Int(geo.screenFrame.minY)) (\(Int(geo.screenFrame.width))×\(Int(geo.screenFrame.height)))")
         }
+        updateAdditionalPanels()
         let size = Self.windowSize
         panel.setFrame(NSRect(x: geo.notchMidX - size.width / 2, y: geo.screenTop - size.height,
                               width: size.width, height: size.height), display: true)
     }
 
     private func tick() {
-        let mouse = NSEvent.mouseLocation
-        // "The display the pointer is on": follow it to another screen while the notch is closed.
-        if displayMode == .pointer, !vm.isOpen, !vm.isClosing, !vm.geometry.screenFrame.insetBy(dx: 0, dy: -1).contains(mouse) {
+        guard Date() >= spaceTransitionEnds else { return }
+        if panel.alphaValue == 0 {
             place()
+            panel.alphaValue = 1
+            for extra in additionalPanels.values {
+                extra.alphaValue = 1
+                extra.ignoresMouseEvents = false
+            }
+        }
+        let mouse = NSEvent.mouseLocation
+        if !vm.isOpen, !vm.isClosing {
+            let pointerMoved = displayMode == .pointer && !vm.geometry.screenFrame.insetBy(dx: 0, dy: -1).contains(mouse)
+            let approachesExtra = displayMode == .all && additionalPanels.values.contains {
+                $0.frame.insetBy(dx: -4, dy: -2).contains(mouse)
+            }
+            if pointerMoved || approachesExtra { place() }
         }
         let geo = vm.geometry
         let top = geo.screenTop

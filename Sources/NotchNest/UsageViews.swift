@@ -36,18 +36,14 @@ enum UsagePages {
     /// Says what happened, through the notch's toast.
     static var announce: (String) -> Void = { _ in }
 
-    /// Where the notch's Claude numbers come from: the Claude app's own file, or Claude Code's
-    /// status line when that's fresher (it also knows the reset times).
-    static func best(file: ClaudePlanUsage.Sample?, statusLine: ClaudeUsage?) -> (session: Double, week: Double,
-                                                                                  at: Date, resets: ClaudeUsage?)? {
-        if let statusLine, let file {
-            return statusLine.updated > file.at
-                ? (statusLine.session?.used ?? 0, statusLine.week?.used ?? 0, statusLine.updated, statusLine)
-                : (file.session, file.week, file.at, statusLine)
+    /// Desktop and Code may be signed into different accounts.
+    static func claudeReading(file: ClaudePlanUsage.Sample?, statusLine: ClaudeUsage?, useDesktop: Bool)
+        -> (session: Double?, week: Double?, at: Date, resets: ClaudeUsage?)? {
+        if useDesktop {
+            return file.map { ($0.session, $0.week, $0.at, nil) }
         }
-        if let file { return (file.session, file.week, file.at, nil) }
-        if let statusLine { return (statusLine.session?.used ?? 0, statusLine.week?.used ?? 0, statusLine.updated, statusLine) }
-        return nil
+        guard let statusLine else { return nil }
+        return (statusLine.session?.used, statusLine.week?.used, statusLine.updated, statusLine)
     }
 
     /// Settings → "Open usage inside the apps" is off by default: the notch shows the numbers itself.
@@ -216,22 +212,38 @@ struct UsageCard: View {
     // MARK: Claude
 
     @ViewBuilder private func claude(now: Date) -> some View {
-        let best = UsagePages.best(file: vm.planUsage.latest, statusLine: vm.claude.usage)
-        usageHeader("Claude", icon: "sparkle", tint: .claude, at: best?.at, now: now) {
-            refreshButton(help: "Re-read Claude's numbers (it writes them every 15 minutes)") {
-                vm.planUsage.reload()
-                let at = UsagePages.best(file: vm.planUsage.latest, statusLine: vm.claude.usage)?.at
-                let minutes = at.map { Int(Date().timeIntervalSince($0) / 60) } ?? 0
-                UsagePages.announce(minutes < 1 ? "Claude's numbers are current"
-                                    : "Claude wrote these \(minutes) min ago; it refreshes every 15")
+        let desktop = UsagePages.hasClaudeApp
+        let reading = UsagePages.claudeReading(file: vm.planUsage.latest, statusLine: vm.claude.usage,
+                                               useDesktop: desktop)
+        usageHeader(desktop ? "Claude" : "Claude Code", icon: "sparkle", tint: .claude,
+                    at: reading?.at, now: now) {
+            if desktop {
+                refreshButton(help: "Re-read the latest Claude Desktop sample") {
+                    vm.planUsage.reload()
+                    UsagePages.announce(vm.planUsage.latest == nil
+                                        ? "Claude Desktop has no usage sample yet"
+                                        : "Re-read Claude Desktop’s latest saved sample")
+                }
             }
-            link("claude.ai") { UsagePages.openClaudePage() }
+            link(desktop && Prefs.bool(Prefs.claudeUsageInApp) ? "Open Claude" : "claude.ai") {
+                UsagePages.openClaudePage()
+            }
         }
-        if let best {
-            UsageProgressRow(title: "Current session", used: best.session, resets: best.resets?.session?.resetsAt, now: now)
-            UsageProgressRow(title: "This week", used: best.week, resets: best.resets?.week?.resetsAt, now: now)
+        if let reading {
+            if let session = reading.session {
+                UsageProgressRow(title: "Current session", used: session, resets: reading.resets?.session?.resetsAt, now: now)
+            }
+            if let week = reading.week {
+                UsageProgressRow(title: "This week", used: week, resets: reading.resets?.week?.resetsAt, now: now)
+            }
+            if now.timeIntervalSince(reading.at) > 30 * 60 {
+                Text("Saved reading. Open Claude for current usage.")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+            }
         } else {
-            Text("Open the Claude app once and its numbers appear here.")
+            Text(desktop ? "Open Claude Desktop to check your account’s usage."
+                         : "Claude Code hasn’t reported usage yet.")
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

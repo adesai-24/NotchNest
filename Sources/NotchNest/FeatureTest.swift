@@ -370,15 +370,17 @@ enum FeatureTest {
         log("rubbish in that file is ignored: \(ClaudePlanUsage.parse(Data("not json".utf8)) == nil) (want true)")
         let live = ClaudePlanUsage.read()
         log("this Mac's Claude app: \(live.map { "session \(Int($0.session))%, week \(Int($0.week))%, written \(Int(Date().timeIntervalSince($0.at) / 60)) min ago" } ?? "no file yet")")
-        // The notch prefers whichever source is newer.
+        // Desktop and Code readings must stay separate.
         let older = ClaudePlanUsage.Sample(session: 10, week: 20, at: Date().addingTimeInterval(-3600))
         let newer = ClaudeUsage(session: .init(used: 70, resetsAt: Date().addingTimeInterval(1800)),
                                 week: .init(used: 30, resetsAt: Date().addingTimeInterval(86_400)),
                                 model: nil, updated: Date())
-        let pick = UsagePages.best(file: older, statusLine: newer)
-        log("newest source wins: session \(Int(pick?.session ?? -1))% (want 70, from the newer one)")
-        let pickFile = UsagePages.best(file: older, statusLine: nil)
-        log("with only the file: session \(Int(pickFile?.session ?? -1))% (want 10)")
+        let desktop = UsagePages.claudeReading(file: older, statusLine: newer, useDesktop: true)
+        log("Desktop uses its own sample: \(desktop?.session == 10 && desktop?.resets == nil) (want true)")
+        let code = UsagePages.claudeReading(file: older, statusLine: newer, useDesktop: false)
+        log("Code uses its own sample and resets: \(code?.session == 70 && code?.resets == newer) (want true)")
+        let emptyDesktop = UsagePages.claudeReading(file: nil, statusLine: newer, useDesktop: true)
+        log("No Desktop sample stays empty: \(emptyDesktop == nil) (want true)")
     }
 
     // MARK: Reading Gemini's usage screen
